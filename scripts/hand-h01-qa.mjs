@@ -84,7 +84,7 @@ try{
     changes.push({vertex:i,before,after});
   }
   await counts(8,6);
-  for(const direction of ['正面','侧面','顶部','3/4']){
+  for(const direction of ['正面','背面','3/4','低角度']){
     await dialog.getByRole('button',{name:direction,exact:true}).first().click();
     await screenshot('H01-'+notes.shots.length);
   }
