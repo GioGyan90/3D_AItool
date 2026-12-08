@@ -88,5 +88,26 @@ try{
     await dialog.getByRole('button',{name:direction,exact:true}).first().click();
     await screenshot('H01-'+notes.shots.length);
   }
+  const download=async(label,name)=>{
+    const event=page.waitForEvent('download',{timeout:30000});
+    await dialog.getByRole('button',{name:label,exact:true}).click();
+    await (await event).saveAs(folder+'/'+name);
+  };
+  await download('保存顶点 JSON','H01-editor-export.json');
+  const mesh=JSON.parse(await readFile(folder+'/H01-editor-export.json','utf8'));
+  assert.equal(mesh.vertices.length,8);
+  assert.equal(mesh.faces.length,6);
+  const edges=new Map();
+  for(const f of mesh.faces){
+    assert.equal(f.length,4);
+    for(let i=0;i<f.length;i++){
+      const a=f[i],b=f[(i+1)%f.length],k=[a,b].sort((a,b)=>a-b).join(':');
+      const e=edges.get(k)||[];e.push(a<b?1:-1);edges.set(k,e);
+    }
+  }
+  assert.equal(edges.size,12);
+  for(const e of edges.values())assert.deepEqual(e.sort(),[-1,1]);
+  for(const c of changes)for(const [i,axis] of ['X','Y','Z'].entries())assert.ok(Math.abs(mesh.vertices[c.vertex][i]-c.after[axis])<0.0001);
+  await download('导出 GLB','H01.glb');
   await writeFile(folder+'/H01-operations.json',JSON.stringify({stage:'H01',changes,notes},null,2));
 }finally{await browser?.close();vite.kill();}
