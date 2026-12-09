@@ -1,0 +1,21 @@
+name: H06 finger joints browser modeling
+on:
+  push:
+    branches: [training/hand-h06-joints]
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm install --no-save --no-package-lock playwright
+      - run: node scripts/hand-h06-qa.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hand-h06-browser
+          path: artifacts/topology-qa
