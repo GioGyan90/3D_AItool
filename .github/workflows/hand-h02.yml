@@ -1,0 +1,21 @@
+name: H02 palm browser modeling
+on:
+  push:
+    branches: ['training/hand-h02-finger-roots']
+  workflow_dispatch:
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm install --no-save --no-package-lock playwright
+      - run: node scripts/hand-h02-qa.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hand-h02-browser
+          path: artifacts/topology-qa/
