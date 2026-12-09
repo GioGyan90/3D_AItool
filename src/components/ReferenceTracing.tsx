@@ -125,6 +125,7 @@ export function ReferenceTracing({onClose,active,sceneEdit}:ReferenceTracingProp
  const [orthographic,setOrthographic]=useState(false);
  const [localFocus,setLocalFocus]=useState<V|undefined>();
  const [focusZoom,setFocusZoom]=useState(3);
+ const [workScale,setWorkScale]=useState(1);
  const previewRegionRef=useRef<HTMLDivElement>(null);
  // R3F camera bounds are recalculated when the canvas changes its width/height.
  // Schedule another reset after React has committed the resized scene, so
@@ -424,7 +425,7 @@ export function ReferenceTracing({onClose,active,sceneEdit}:ReferenceTracingProp
        <div className="topo-camera-actions">
          <button className={btn} aria-pressed={orthographic} onClick={()=>setOrthographic(v=>!v)}>正交投影</button>
          <button className={btn} disabled={selected===null&&selectedFace===null} onClick={()=>{const p=selected!==null?geometry.vertices[selected]:undefined;const face=selectedFace!==null?geometry.faces[selectedFace]:undefined;if(p)setLocalFocus([...p] as V);else if(face)setLocalFocus([0,1,2].map(k=>face.reduce((n,i)=>n+geometry.vertices[i][k],0)/face.length) as V);setCameraRevision(n=>n+1)}}>聚焦选择</button>
-         {localFocus&&<><label className="text-xs">局部放大 <input aria-label="三维局部放大" type="range" min="1" max="6" step=".5" value={focusZoom} onChange={e=>setFocusZoom(+e.target.value)}/></label><button className={btn} onClick={()=>{setLocalFocus(undefined);setCameraRevision(n=>n+1)}}>返回全局</button></>}
+         {localFocus&&<><label className="text-xs">局部放大 <input aria-label="三维局部放大" type="range" min="1" max="20" step=".5" value={focusZoom} onChange={e=>setFocusZoom(+e.target.value)}/></label><button className={btn} onClick={()=>{setLocalFocus(undefined);setCameraRevision(n=>n+1)}}>返回全局</button></>}
          <button className={btn} onClick={()=>setCameraRevision(n=>n+1)} title="返回当前预设机位">重置视角</button>
          <button className={btn} aria-expanded={inspectionPanelOpen} onClick={()=>setInspectionPanelOpen(v=>!v)}>局部观察 / 区域隔离{activeInspection?' · '+activeInspection.faces.length+' 面':''}</button>
          <button className={btn} aria-pressed={!showCage} onClick={()=>setShowCage(v=>!v)}>{showCage?'成品预览':'显示布线'}</button>
@@ -557,11 +558,14 @@ export function ReferenceTracing({onClose,active,sceneEdit}:ReferenceTracingProp
     </div>}
   {selected!==null&&geometry.vertices[selected]&&<div className="space-y-2 rounded-lg border border-neutral-800 p-2">
     <div className="text-xs text-sky-200">顶点 #{selected} · 精确坐标{edited.includes(selected)?'（已修改）':''}</div>
+    <label className="block text-xs">精细工作倍率 <select aria-label="精细工作倍率" value={workScale} className="bg-neutral-800 p-1" onChange={e=>{const n=Number(e.target.value);setWorkScale(n);setFocusZoom(n);if(selected!==null){setLocalFocus([...geometry.vertices[selected]] as V);setCameraRevision(v=>v+1)}}}>{[1,5,10,20].map(n=><option key={n} value={n}>{n}×</option>)}</select></label>
+    <p className="text-xs text-neutral-400">工作坐标 = 原始坐标 × 倍率；导出尺寸不变。微调步长 {0.01/workScale}（原始单位）。</p>
     <div className="grid grid-cols-3 gap-2">
-      {(['X','Y','Z'] as const).map((axis,i)=><CoordinateInput key={`${selected}:${axis}`} axis={axis}
-        value={geometry.vertices[selected][i]} onDraft={setDraftDirty}
-        onCommit={n=>{const v=[...geometry.vertices[selected]] as V;v[i]=n;remember();update(selected,v)}}/>)}
+      {(['X','Y','Z'] as const).map((axis,i)=><CoordinateInput key={`${selected}:${axis}:${workScale}`} axis={axis}
+        value={geometry.vertices[selected][i]*workScale} onDraft={setDraftDirty}
+        onCommit={n=>{const v=[...geometry.vertices[selected]] as V;v[i]=n/workScale;remember();update(selected,v)}}/>)}
     </div>
+    <div className="grid grid-cols-3 gap-1">{(['X','Y','Z'] as const).map((axis,i)=><div key={axis} className="flex gap-1">{[-1,1].map(sign=><button key={sign} type="button" className={btn+' flex-1'} aria-label={axis+(sign<0?' 负向微调':' 正向微调')} disabled={locked.includes(selected)} onClick={()=>{const v=[...geometry.vertices[selected]] as V;v[i]+=sign*0.01/workScale;remember();update(selected,v)}}>{axis}{sign<0?'−':'+'}</button>)}</div>)}</div>
     {symmetryAxes.length>0&&<p className="text-xs text-neutral-500">对称编辑：{symmetryAxes.join(', ').toUpperCase()}</p>}
   </div>}
   <button className="text-xs text-neutral-400 hover:text-white" onClick={()=>setAdvancedOpen(v=>!v)}
