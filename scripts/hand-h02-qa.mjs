@@ -129,13 +129,25 @@ try{
   assert.equal(edges.size,36);for(const e of edges.values())assert.deepEqual(e.sort(),[-1,1]);
   assert.equal(new Set(mesh.vertices.map(v=>v.map(n=>n.toFixed(6)).join(','))).size,20);
   for(let a=0;a<3;a++)assert.deepEqual(bounds(mesh,a),bounds(initial.mesh,a));
-  for(const direction of ['正面','背面','侧面','顶部','3/4']){
-    await dialog.getByRole('button',{name:direction,exact:true}).first().click();
-    await screenshot('H02-'+direction);
-  }
   await writeFile(folder+'/H02-editor-export.json',raw);
   await writeFile(folder+'/H02-exhibition-url.txt',url);
   await writeFile(folder+'/H02-operations.json',JSON.stringify({stage:'H02',changes,cuts,intervals,notes},null,2));
   console.log('H02_EXPORT:'+raw);
+  assert.deepEqual(notes.errors,[]);
+  for(const direction of ['正面','背面','侧面','3/4']){
+    await dialog.getByRole('button',{name:direction,exact:true}).first().click();
+    await screenshot('H02-'+direction);
+  }
+  const topButton=dialog.getByRole('button',{name:/^(顶部|顶面|俯视|顶视)$/}).first();
+  if(await topButton.count()){
+    await topButton.click();await screenshot('H02-top');
+  }else{
+    await dialog.getByRole('button',{name:'正交编辑',exact:true}).click();
+    await dialog.getByRole('button',{name:'顶部',exact:true}).first().click();
+    const board=dialog.locator('svg[viewBox="0 0 1000 1000"]:visible').first();
+    await board.screenshot({path:folder+'/H02-top.png'});
+    notes.shots.push({name:'H02-top',path:folder+'/H02-top.png',mode:'orthographic editor'});
+  }
+  await writeFile(folder+'/H02-operations.json',JSON.stringify({stage:'H02',changes,cuts,intervals,notes},null,2));
   assert.deepEqual(notes.errors,[]);
 }finally{await browser?.close();vite.kill();}
