@@ -32,7 +32,7 @@ class EvidenceTests(unittest.TestCase):
     def make_review(self):
         self.run_pack()
         m=json.loads(self.manifest.read_text())
-        r={"mesh_sha256":m["mesh_sha256"],"sheet_sha256":m["sheet_sha256"],"decision":"pass","reviewer":"synthetic fixture only","observations":{k:"fixture" for k in ["front","back","side","top","angle"]}}
+        r={"mesh_sha256":m["mesh_sha256"],"sheet_sha256":m["sheet_sha256"],"image_sha256":{i["view"]:i["sha256"] for i in m["images"]},"decision":"pass","reviewer":"synthetic fixture only","observations":{k:"fixture" for k in ["front","back","side","top","angle"]}}
         self.review.write_text(json.dumps(r))
         return r
     def test_pending(self):
@@ -63,6 +63,22 @@ class EvidenceTests(unittest.TestCase):
         r=self.make_review()
         del r["observations"]["top"]
         self.review.write_text(json.dumps(r))
+        self.run_pack("--review",str(self.review),"--require-review",ok=False)
+    def test_old_approval_removed_on_missing_image(self):
+        self.make_review()
+        self.run_pack("--review",str(self.review),"--require-review")
+        self.paths[0].unlink()
+        self.run_pack(ok=False)
+        self.assertFalse(self.manifest.exists())
+    def test_missing_original_hash(self):
+        r=self.make_review()
+        del r["image_sha256"]
+        self.review.write_text(json.dumps(r))
+        self.run_pack("--review",str(self.review),"--require-review",ok=False)
+    def test_original_bytes_changed(self):
+        self.make_review()
+        with Image.open(self.paths[0]) as im:
+            im.save(self.paths[0],compress_level=0)
         self.run_pack("--review",str(self.review),"--require-review",ok=False)
     def test_valid_fixture_record(self):
         self.make_review()
