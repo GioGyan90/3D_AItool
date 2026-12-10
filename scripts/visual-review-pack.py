@@ -20,6 +20,8 @@ def main():
     root=args.folder.resolve()
     stage=args.stage
     if not re.fullmatch(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*", stage): raise SystemExit("invalid stage")
+    manifest_path=root/(stage+"-review-manifest.json")
+    manifest_path.unlink(missing_ok=True)
     mesh=root/(stage+"-editor-export.json")
     if not mesh.is_file(): raise SystemExit("missing actual editor export")
     mesh_hash=digest(mesh)
@@ -35,7 +37,11 @@ def main():
     hashes=[digest(path) for _,path,_ in shots]
     if len(set(hashes))!=len(hashes) or len({hashlib.sha256(im.tobytes()).hexdigest() for _,_,im in shots})!=len(shots): raise SystemExit("duplicate screenshots")
     bent=root/(stage+"-bent.png")
-    if bent.is_file(): shots.append(("bent",bent,Image.open(bent).convert("RGB")))
+    if bent.is_file():
+        im=Image.open(bent).convert("RGB")
+        if min(im.size)<100 or max(b-a for a,b in im.getextrema())<15: raise SystemExit("invalid bent screenshot")
+        if any(im.size==other.size and im.tobytes()==other.tobytes() for _,_,other in shots): raise SystemExit("duplicate bent screenshot")
+        shots.append(("bent",bent,im))
     w,h=720,480
     sheet=Image.new("RGB",(w*2,h*((len(shots)+1)//2)),(24,29,36))
     draw=ImageDraw.Draw(sheet)
@@ -48,7 +54,7 @@ def main():
         records.append({"view":view,"path":str(path.relative_to(root)),"sha256":digest(path),"size":list(im.size)})
     sheet_path=root/(stage+"-visual-review.jpg")
     sheet.save(sheet_path,quality=92)
-    manifest={"schema":2,"stage":stage,"packaged_at":datetime.now(timezone.utc).isoformat(),"run_id":args.run_id,"artifact_id":args.artifact_id,"commit":args.commit,"camera_verification":"manual_required","crop_verification":"manual_required","mesh_sha256":mesh_hash,"sheet_sha256":digest(sheet_path),"images":records,"visual_status":"pending","geometry_status":"not_checked"}
+    manifest={"schema":3,"stage":stage,"packaged_at":datetime.now(timezone.utc).isoformat(),"run_id":args.run_id,"artifact_id":args.artifact_id,"commit":args.commit,"camera_verification":"manual_required","crop_verification":"manual_required","mesh_sha256":mesh_hash,"sheet_sha256":digest(sheet_path),"images":records,"visual_status":"pending","geometry_status":"not_checked"}
     (root/(stage+"-review-manifest.json")).write_text(json.dumps(manifest,indent=2),encoding="utf-8")
     print("VISUAL_REVIEW_PENDING",sheet_path,mesh_hash)
     if args.require_review and not args.review: raise SystemExit("visual review required")
@@ -56,10 +62,12 @@ def main():
         review=json.loads(args.review.read_text(encoding="utf-8"))
         if review.get("mesh_sha256")!=mesh_hash or review.get("sheet_sha256")!=manifest["sheet_sha256"]:
             raise SystemExit("review is stale")
+        if review.get("image_sha256")!={r["view"]:r["sha256"] for r in records}:
+            raise SystemExit("original screenshot hashes missing or stale")
         if review.get("decision")!="pass" or not isinstance(review.get("reviewer"),str) or not review["reviewer"].strip():
             raise SystemExit("visual review not approved")
         observations=review.get("observations",{})
-        if not isinstance(observations,dict) or any(not isinstance(observations.get(k),str) or not observations[k].strip() for k in required):
+        if not isinstance(observations,dict) or any(not isinstance(observations.get(k),str) or not observations[k].strip() for k in [r["view"] for r in records]):
             raise SystemExit("missing per-view observations")
         manifest["visual_status"]="reviewer_reported_pass"
         manifest["review"]=review
