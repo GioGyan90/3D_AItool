@@ -1,0 +1,3 @@
+# Visual review R2 handoff
+
+V01 in progress. Baseline H07 Actions run 48471865695, artifact 16367165446; original RoomBoy model unchanged. Pack script revision 0c2b23910b0830313cf41958b029a9e1c1525ffc. Artifact downloaded again; archive contains H07-3/4.png (nested path), four other rest views and bent view, export and operation records. Legacy top view may be orthographic editor rather than WebGL. Do not treat legacy images as verified camera metadata. Next: regression tests for pack script (missing, duplicate, stale and rejected review), then capture explicit camera metadata and crop checks in real browser. V02–V06 pending. Never approve visual quality from screenshot existence. Preserve original H07; second round uses R2-H01–R2-H07.
