@@ -42,9 +42,18 @@ try {
     assert.ok(e.depthOK&&e.ndcBounds.every(v=>Number.isFinite(v)&&Math.abs(v)<.98),'clipped mesh '+direction);
     assert.equal(e.vertexCount,8);
     const image=await canvas.screenshot({path:folder+'/'+direction+'.png'});
+    assert.ok(image.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])),'not PNG');
+    assert.equal(image.toString('ascii',12,16),'IHDR');
+    const raster_size=[image.readUInt32BE(16),image.readUInt32BE(20)];
+    assert.ok(raster_size.every(v=>v>=100),'undersized raster');
+    const screenshot_css_bounds=await canvas.boundingBox();
+    assert.ok(screenshot_css_bounds);
+    const dpr=await page.evaluate(()=>window.devicePixelRatio);
+    assert.ok(Math.abs(raster_size[0]-screenshot_css_bounds.width*dpr)<=2 &&
+      Math.abs(raster_size[1]-screenshot_css_bounds.height*dpr)<=2,'raster/CSS bounds mismatch');
     const after=JSON.parse(await canvas.getAttribute('data-camera-evidence'));
     assert.deepEqual(after,e,'camera changed during screenshot');
-    records.push({...e,image:direction+'.png',image_sha256:hash(image),mesh_sha256:hash(raw),captured_at:new Date().toISOString(),commit:process.env.GITHUB_SHA||null,run_id:process.env.GITHUB_RUN_ID||null});
+    records.push({...e,raster_size,screenshot_css_bounds,device_pixel_ratio:dpr,image:direction+'.png',image_sha256:hash(image),mesh_sha256:hash(raw),captured_at:new Date().toISOString(),commit:process.env.GITHUB_SHA||null,run_id:process.env.GITHUB_RUN_ID||null});
   }
   await writeFile(folder+'/camera-records.json',JSON.stringify(records,null,2));
 }finally{await browser?.close();server.kill();}
