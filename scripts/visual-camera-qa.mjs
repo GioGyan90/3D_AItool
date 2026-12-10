@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
@@ -20,6 +21,15 @@ try {
   const ortho=toolbar.getByRole('button',{name:'正交投影',exact:true});
   if(await ortho.getAttribute('aria-pressed')!=='true')await ortho.click();
   const views={front:['正面',[0,0,1]],back:['背面',[0,0,-1]],side:['侧面',[1,0,0]],left:['左侧',[-1,0,0]],top:['俯视',[0,1,.00025]],bottom:['仰视',[0,-1,.00025]],angle:['3/4',[3,1.2,4]],low:['低角度',[3,-2,4]],angleLeft:['左 3/4',[-3,1.2,4]],lowLeft:['左低角度',[-3,-2,4]]};
+  await page.evaluate(()=>{window.open=(url)=>{window.__visualExport=String(url);return null;};});
+  await dialog.getByRole('button',{name:'在 RoomBoy 展览馆查看',exact:true}).click();
+  const url=await page.evaluate(()=>window.__visualExport);
+  const raw=Buffer.from(new URLSearchParams(new URL(url).hash.slice(1)).get('mesh'),'base64');
+  const mesh=JSON.parse(raw.toString('utf8'));
+  assert.equal(mesh.vertices.length,8);
+  const hash=b=>createHash('sha256').update(b).digest('hex');
+  await writeFile(folder+'/cube-editor-export.json',raw);
+  await writeFile(folder+'/cube-operations.json',JSON.stringify({fixture:'unmodified editor cube',operations:[],mesh_sha256:hash(raw)}));
   const records=[];
   for(const [direction,[label,expected]] of Object.entries(views)){
     await toolbar.getByRole('button',{name:label,exact:true}).click();
@@ -31,8 +41,10 @@ try {
     assert.ok(actual.reduce((s,v,i)=>s+v*expected[i]/norm,0)>.999,'wrong actual camera '+direction);
     assert.ok(e.depthOK&&e.ndcBounds.every(v=>Number.isFinite(v)&&Math.abs(v)<.98),'clipped mesh '+direction);
     assert.equal(e.vertexCount,8);
-    await canvas.screenshot({path:folder+'/'+direction+'.png'});
-    records.push(e);
+    const image=await canvas.screenshot({path:folder+'/'+direction+'.png'});
+    const after=JSON.parse(await canvas.getAttribute('data-camera-evidence'));
+    assert.deepEqual(after,e,'camera changed during screenshot');
+    records.push({...e,image:direction+'.png',image_sha256:hash(image),mesh_sha256:hash(raw),captured_at:new Date().toISOString(),commit:process.env.GITHUB_SHA||null,run_id:process.env.GITHUB_RUN_ID||null});
   }
   await writeFile(folder+'/camera-records.json',JSON.stringify(records,null,2));
 }finally{await browser?.close();server.kill();}
