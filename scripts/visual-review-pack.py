@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build a review packet from actual screenshots; never approve by screenshot existence."""
-import argparse, hashlib, json, pathlib
+import argparse, hashlib, json, pathlib, re
+from datetime import datetime, timezone
 from PIL import Image, ImageOps, ImageDraw
 
 def digest(p):
@@ -11,10 +12,14 @@ def main():
     p.add_argument("folder",type=pathlib.Path)
     p.add_argument("--stage",required=True)
     p.add_argument("--review",type=pathlib.Path)
+    p.add_argument("--run-id")
+    p.add_argument("--artifact-id")
+    p.add_argument("--commit")
+    p.add_argument("--require-review",action="store_true")
     args=p.parse_args()
     root=args.folder.resolve()
     stage=args.stage
-    if not stage.isalnum(): raise SystemExit("invalid stage")
+    if not re.fullmatch(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*", stage): raise SystemExit("invalid stage")
     mesh=root/(stage+"-editor-export.json")
     if not mesh.is_file(): raise SystemExit("missing actual editor export")
     mesh_hash=digest(mesh)
@@ -28,7 +33,7 @@ def main():
             raise SystemExit("blank or undersized image: "+view)
         shots.append((view,path,im))
     hashes=[digest(path) for _,path,_ in shots]
-    if len(set(hashes))!=len(hashes): raise SystemExit("duplicate screenshots")
+    if len(set(hashes))!=len(hashes) or len({hashlib.sha256(im.tobytes()).hexdigest() for _,_,im in shots})!=len(shots): raise SystemExit("duplicate screenshots")
     bent=root/(stage+"-bent.png")
     if bent.is_file(): shots.append(("bent",bent,Image.open(bent).convert("RGB")))
     w,h=720,480
@@ -43,17 +48,18 @@ def main():
         records.append({"view":view,"path":str(path.relative_to(root)),"sha256":digest(path),"size":list(im.size)})
     sheet_path=root/(stage+"-visual-review.jpg")
     sheet.save(sheet_path,quality=92)
-    manifest={"schema":1,"stage":stage,"mesh_sha256":mesh_hash,"sheet_sha256":digest(sheet_path),"images":records,"visual_status":"pending","geometry_status":"not_checked"}
+    manifest={"schema":2,"stage":stage,"packaged_at":datetime.now(timezone.utc).isoformat(),"run_id":args.run_id,"artifact_id":args.artifact_id,"commit":args.commit,"camera_verification":"manual_required","crop_verification":"manual_required","mesh_sha256":mesh_hash,"sheet_sha256":digest(sheet_path),"images":records,"visual_status":"pending","geometry_status":"not_checked"}
     (root/(stage+"-review-manifest.json")).write_text(json.dumps(manifest,indent=2),encoding="utf-8")
     print("VISUAL_REVIEW_PENDING",sheet_path,mesh_hash)
+    if args.require_review and not args.review: raise SystemExit("visual review required")
     if args.review:
         review=json.loads(args.review.read_text(encoding="utf-8"))
         if review.get("mesh_sha256")!=mesh_hash or review.get("sheet_sha256")!=manifest["sheet_sha256"]:
             raise SystemExit("review is stale")
-        if review.get("decision")!="pass" or not str(review.get("reviewer","")).strip():
+        if review.get("decision")!="pass" or not isinstance(review.get("reviewer"),str) or not review["reviewer"].strip():
             raise SystemExit("visual review not approved")
         observations=review.get("observations",{})
-        if not isinstance(observations,dict) or any(not str(observations.get(k,"")).strip() for k in required):
+        if not isinstance(observations,dict) or any(not isinstance(observations.get(k),str) or not observations[k].strip() for k in required):
             raise SystemExit("missing per-view observations")
         manifest["visual_status"]="reviewer_reported_pass"
         manifest["review"]=review
