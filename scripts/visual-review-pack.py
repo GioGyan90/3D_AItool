@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Build a review packet from actual screenshots; never approve by screenshot existence."""
+import argparse, hashlib, json, pathlib
+from PIL import Image, ImageOps, ImageDraw
+
+def digest(p):
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("folder",type=pathlib.Path)
+    p.add_argument("--stage",required=True)
+    p.add_argument("--review",type=pathlib.Path)
+    args=p.parse_args()
+    root=args.folder.resolve()
+    stage=args.stage
+    if not stage.isalnum(): raise SystemExit("invalid stage")
+    mesh=root/(stage+"-editor-export.json")
+    if not mesh.is_file(): raise SystemExit("missing actual editor export")
+    mesh_hash=digest(mesh)
+    required={"front":"正面","back":"背面","side":"侧面","top":"top","angle":"3/4"}
+    shots=[]
+    for view, suffix in required.items():
+        path=root/(stage+"-"+suffix+".png")
+        if not path.is_file(): raise SystemExit("missing required view: "+view)
+        im=Image.open(path).convert("RGB")
+        if min(im.size)<100 or max(b-a for a,b in im.getextrema())<15:
+            raise SystemExit("blank or undersized image: "+view)
+        shots.append((view,path,im))
+    hashes=[digest(path) for _,path,_ in shots]
+    if len(set(hashes))!=len(hashes): raise SystemExit("duplicate screenshots")
+    bent=root/(stage+"-bent.png")
+    if bent.is_file(): shots.append(("bent",bent,Image.open(bent).convert("RGB")))
+    w,h=720,480
+    sheet=Image.new("RGB",(w*2,h*((len(shots)+1)//2)),(24,29,36))
+    draw=ImageDraw.Draw(sheet)
+    records=[]
+    for i,(view,path,im) in enumerate(shots):
+        x,y=(i%2)*w,(i//2)*h
+        scaled=ImageOps.contain(im,(w-20,h-42))
+        sheet.paste(scaled,(x+(w-scaled.width)//2,y+32+(h-42-scaled.height)//2))
+        draw.text((x+12,y+10),view+" | "+stage,fill="white")
+        records.append({"view":view,"path":str(path.relative_to(root)),"sha256":digest(path),"size":list(im.size)})
+    sheet_path=root/(stage+"-visual-review.jpg")
+    sheet.save(sheet_path,quality=92)
+    manifest={"schema":1,"stage":stage,"mesh_sha256":mesh_hash,"sheet_sha256":digest(sheet_path),"images":records,"visual_status":"pending","geometry_status":"not_checked"}
+    (root/(stage+"-review-manifest.json")).write_text(json.dumps(manifest,indent=2),encoding="utf-8")
+    print("VISUAL_REVIEW_PENDING",sheet_path,mesh_hash)
+    if args.review:
+        review=json.loads(args.review.read_text(encoding="utf-8"))
+        if review.get("mesh_sha256")!=mesh_hash or review.get("sheet_sha256")!=manifest["sheet_sha256"]:
+            raise SystemExit("review is stale")
+        if review.get("decision")!="pass" or not str(review.get("reviewer","")).strip():
+            raise SystemExit("visual review not approved")
+        observations=review.get("observations",{})
+        if not isinstance(observations,dict) or any(not str(observations.get(k,"")).strip() for k in required):
+            raise SystemExit("missing per-view observations")
+        manifest["visual_status"]="reviewer_reported_pass"
+        manifest["review"]=review
+        (root/(stage+"-review-manifest.json")).write_text(json.dumps(manifest,indent=2),encoding="utf-8")
+        print("VISUAL_REVIEW_RECORDED; geometric checks are independent")
+if __name__=="__main__": main()
