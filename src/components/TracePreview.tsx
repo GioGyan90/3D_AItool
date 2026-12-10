@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Canvas, useThree} from '@react-three/fiber';
+import {Canvas, useThree, useFrame} from '@react-three/fiber';
 import {OrbitControls, TransformControls} from '@react-three/drei';
 import * as THREE from 'three';
 import {triangulateFaces} from './traceGeometry';
@@ -184,6 +184,29 @@ function Camera({direction,bounds,orbit,revision,focus,focusZoom=1}:{direction:s
   },[camera,direction,revision,invalidate,bounds,orbit,size.width,size.height,focus?.[0],focus?.[1],focus?.[2],focusZoom]);
   return null;
 }
+// Read-only evidence from the actual rendered camera, not the requested preset alone.
+function CameraEvidence({direction,data}:{direction:string,data:Props['data']}){
+  const {camera,gl}=useThree();
+  const projected=useMemo(()=>data.vertices.map(v=>new THREE.Vector3(...v)),[data.vertices]);
+  useFrame(()=>{
+    camera.updateMatrixWorld();
+    let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity,depthOK=true;
+    for(const v of projected){
+      const p=v.clone().project(camera);
+      minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);
+      minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y);
+      depthOK=depthOK&&p.z>=-1&&p.z<=1;
+    }
+    const evidence={direction,projection:camera instanceof THREE.OrthographicCamera?'orthographic':'perspective',
+      position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),
+      projectionMatrix:camera.projectionMatrix.toArray(),width:gl.domElement.width,height:gl.domElement.height,
+      ndcBounds:projected.length?[minX,minY,maxX,maxY]:null,depthOK,
+      vertexCount:projected.length,faceCount:data.faces.length};
+    const value=JSON.stringify(evidence);
+    if(gl.domElement.dataset.cameraEvidence!==value)gl.domElement.dataset.cameraEvidence=value;
+  });
+  return null;
+}
 export function TracePreview(props:Props){
   const orbit=useRef<any>(null);
   const bounds=useMemo(()=>{
@@ -203,6 +226,7 @@ export function TracePreview(props:Props){
     <KnifeOverlay segments={props.inspection?undefined:props.knifeDraft} radius={bounds.radius} color="#ffd56a" dashed/>
     {!props.inspection&&props.knifeSnap&&<mesh position={props.knifeSnap} renderOrder={42} raycast={()=>null}><sphereGeometry args={[bounds.radius*.014,12,8]}/><meshBasicMaterial color="#ffe08b" toneMapped={false} transparent depthTest={false} depthWrite={false}/></mesh>}
     <Camera direction={props.direction} revision={props.cameraRevision??0} bounds={bounds} orbit={orbit} focus={props.inspection?undefined:props.focus} focusZoom={props.inspection?1:props.focusZoom}/>
+    <CameraEvidence direction={props.direction} data={props.data}/>
     <OrbitControls ref={orbit} makeDefault mouseButtons={!props.inspection&&props.canvasKnife?{LEFT:null as unknown as THREE.MOUSE,MIDDLE:THREE.MOUSE.PAN,RIGHT:THREE.MOUSE.ROTATE}:{LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.PAN}}/>
   </Canvas>;
 }
