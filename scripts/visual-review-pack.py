@@ -28,6 +28,7 @@ def main():
     mesh_hash=digest(mesh)
     required={"front":"正面","back":"背面","side":"侧面","top":"top","angle":"3/4"}
     camera_hash=None
+    duplicate_views=[]
     if args.camera_evidence:
         camera_hash=digest(args.camera_evidence)
     shots=[]
@@ -39,7 +40,11 @@ def main():
             raise SystemExit("blank or undersized image: "+view)
         shots.append((view,path,im))
     hashes=[digest(path) for _,path,_ in shots]
-    if len(set(hashes))!=len(hashes) or len({hashlib.sha256(im.tobytes()).hexdigest() for _,_,im in shots})!=len(shots): raise SystemExit("duplicate screenshots")
+    for i,(view,path,im) in enumerate(shots):
+        for other,other_path,other_im in shots[:i]:
+            if im.size==other_im.size and im.tobytes()==other_im.tobytes():
+                duplicate_views.append([other,view])
+    if duplicate_views and not args.camera_evidence: raise SystemExit("duplicate screenshots")
     bent=root/(stage+"-bent.png")
     if bent.is_file():
         im=Image.open(bent).convert("RGB")
@@ -58,7 +63,7 @@ def main():
         records.append({"view":view,"path":str(path.relative_to(root)),"sha256":digest(path),"size":list(im.size)})
     sheet_path=root/(stage+"-visual-review.jpg")
     sheet.save(sheet_path,quality=92)
-    manifest={"schema":3,"stage":stage,"packaged_at":datetime.now(timezone.utc).isoformat(),"run_id":args.run_id,"artifact_id":args.artifact_id,"commit":args.commit,"camera_evidence_sha256":camera_hash,"camera_verification":"manual_required","crop_verification":"manual_required","mesh_sha256":mesh_hash,"sheet_sha256":digest(sheet_path),"images":records,"visual_status":"pending","geometry_status":"not_checked"}
+    manifest={"schema":3,"stage":stage,"packaged_at":datetime.now(timezone.utc).isoformat(),"run_id":args.run_id,"artifact_id":args.artifact_id,"commit":args.commit,"camera_evidence_sha256":camera_hash,"duplicate_views":duplicate_views,"camera_verification":"manual_required","crop_verification":"manual_required","mesh_sha256":mesh_hash,"sheet_sha256":digest(sheet_path),"images":records,"visual_status":"pending","geometry_status":"not_checked"}
     (root/(stage+"-review-manifest.json")).write_text(json.dumps(manifest,indent=2),encoding="utf-8")
     print("VISUAL_REVIEW_PENDING",sheet_path,mesh_hash)
     if args.require_review and not args.review: raise SystemExit("visual review required")
@@ -72,6 +77,10 @@ def main():
             raise SystemExit("camera evidence missing or stale")
         if review.get("decision")!="pass" or not isinstance(review.get("reviewer"),str) or not review["reviewer"].strip():
             raise SystemExit("visual review not approved")
+        if duplicate_views:
+            explanations=review.get("duplicate_explanations",{})
+            if not isinstance(explanations,dict) or any(not isinstance(explanations.get("/".join(pair)),str) or not explanations["/".join(pair)].strip() for pair in duplicate_views):
+                raise SystemExit("duplicate views require explicit reviewer explanation")
         observations=review.get("observations",{})
         if not isinstance(observations,dict) or any(not isinstance(observations.get(k),str) or not observations[k].strip() for k in [r["view"] for r in records]):
             raise SystemExit("missing per-view observations")
