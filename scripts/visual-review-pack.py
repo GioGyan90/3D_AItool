@@ -16,6 +16,7 @@ def main():
     p.add_argument("--artifact-id")
     p.add_argument("--commit")
     p.add_argument("--require-review",action="store_true")
+    p.add_argument("--camera-evidence",type=pathlib.Path)
     args=p.parse_args()
     root=args.folder.resolve()
     stage=args.stage
@@ -26,6 +27,9 @@ def main():
     if not mesh.is_file(): raise SystemExit("missing actual editor export")
     mesh_hash=digest(mesh)
     required={"front":"正面","back":"背面","side":"侧面","top":"top","angle":"3/4"}
+    camera_hash=None
+    if args.camera_evidence:
+        camera_hash=digest(args.camera_evidence)
     shots=[]
     for view, suffix in required.items():
         path=root/(stage+"-"+suffix+".png")
@@ -54,7 +58,7 @@ def main():
         records.append({"view":view,"path":str(path.relative_to(root)),"sha256":digest(path),"size":list(im.size)})
     sheet_path=root/(stage+"-visual-review.jpg")
     sheet.save(sheet_path,quality=92)
-    manifest={"schema":3,"stage":stage,"packaged_at":datetime.now(timezone.utc).isoformat(),"run_id":args.run_id,"artifact_id":args.artifact_id,"commit":args.commit,"camera_verification":"manual_required","crop_verification":"manual_required","mesh_sha256":mesh_hash,"sheet_sha256":digest(sheet_path),"images":records,"visual_status":"pending","geometry_status":"not_checked"}
+    manifest={"schema":3,"stage":stage,"packaged_at":datetime.now(timezone.utc).isoformat(),"run_id":args.run_id,"artifact_id":args.artifact_id,"commit":args.commit,"camera_evidence_sha256":camera_hash,"camera_verification":"manual_required","crop_verification":"manual_required","mesh_sha256":mesh_hash,"sheet_sha256":digest(sheet_path),"images":records,"visual_status":"pending","geometry_status":"not_checked"}
     (root/(stage+"-review-manifest.json")).write_text(json.dumps(manifest,indent=2),encoding="utf-8")
     print("VISUAL_REVIEW_PENDING",sheet_path,mesh_hash)
     if args.require_review and not args.review: raise SystemExit("visual review required")
@@ -64,6 +68,8 @@ def main():
             raise SystemExit("review is stale")
         if review.get("image_sha256")!={r["view"]:r["sha256"] for r in records}:
             raise SystemExit("original screenshot hashes missing or stale")
+        if camera_hash is not None and review.get("camera_evidence_sha256")!=camera_hash:
+            raise SystemExit("camera evidence missing or stale")
         if review.get("decision")!="pass" or not isinstance(review.get("reviewer"),str) or not review["reviewer"].strip():
             raise SystemExit("visual review not approved")
         observations=review.get("observations",{})
