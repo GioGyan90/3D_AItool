@@ -48,7 +48,7 @@ try {
     const norm=Math.hypot(...expected);
     assert.ok(actual.reduce((s,v,i)=>s+v*expected[i]/norm,0)>.999,'wrong actual camera '+direction);
     assert.ok(e.depthOK&&e.ndcBounds.every(v=>Number.isFinite(v)&&Math.abs(v)<.98),'clipped mesh '+direction);
-    assert.equal(e.vertexCount,8);
+    assert.equal(e.vertexCount,mesh.vertices.length,'camera metadata vertex count differs from UI-edited export');
     const image=await canvas.screenshot({path:folder+'/'+direction+'.png'});
     assert.ok(image.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])),'not PNG');
     assert.equal(image.toString('ascii',12,16),'IHDR');
