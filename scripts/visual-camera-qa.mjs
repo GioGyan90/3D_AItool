@@ -37,7 +37,16 @@ try {
   // Scene-edit mode omits the standalone JSON-save button. Export the applied
   // scene through the real RoomBoy exhibition handoff and decode its URL payload.
   // The handoff control is rendered in the page-level workspace shell, not inside the SVG editor panel.
-  const exhibitButton=page.getByRole('button',{name:'在 RoomBoy 展览馆查看',exact:true});
+  // This control is rendered by ReferenceTracing outside the inner editor toolbar.
+  // Avoid role-name matching here: the Chinese label may be augmented by nested SVG
+  // accessibility nodes. Capture DOM evidence before failing so the artifact survives.
+  const exhibitButton=page.locator('[data-topology-workbench="true"] button').filter({hasText:'在 RoomBoy 展览馆查看'});
+  const buttonCount=await exhibitButton.count();
+  if(buttonCount!==1){
+    await writeFile(folder+'/exhibition-button-diagnostic.json',JSON.stringify({buttonCount,buttons:await page.locator('[data-topology-workbench="true"] button').evaluateAll(els=>els.map(el=>({text:el.textContent,aria:el.getAttribute('aria-label'),disabled:el.disabled,html:el.outerHTML}))),bodyText:(await page.locator('body').innerText()).slice(-12000)},null,2));
+    await page.screenshot({path:folder+'/exhibition-button-missing.png',fullPage:true});
+    assert.equal(buttonCount,1,'expected one RoomBoy exhibition button; diagnostic captured');
+  }
   const buttonState=await exhibitButton.evaluate(el=>({disabled:el.disabled,html:el.outerHTML}));
   await writeFile(folder+'/pre-exhibition-diagnostic.json',JSON.stringify({buttonState,dialogText:await workspace.innerText(),url:page.url()},null,2));
   await workspace.screenshot({path:folder+'/editor-before-exhibition.png'});
