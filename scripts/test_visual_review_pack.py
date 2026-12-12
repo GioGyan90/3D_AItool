@@ -26,14 +26,18 @@ class EvidenceTests(unittest.TestCase):
         self.manifest = self.root / (self.stage+"-review-manifest.json")
         self.review = self.root / "review.json"
     def run_pack(self,*args,ok=True):
+        args=list(args)
+        if hasattr(self,"camera_evidence") and "--camera-evidence" not in args:
+            args.extend(["--camera-evidence",str(self.camera_evidence)])
         result = subprocess.run([sys.executable,str(SCRIPT),str(self.root),"--stage",self.stage,*args],capture_output=True,text=True)
         self.assertEqual(result.returncode == 0,ok,result.stdout+result.stderr)
         return result
     def make_review(self):
-        self.run_pack()
+        self.camera_evidence, _ = self.make_camera_evidence()
+        self.run_pack("--camera-evidence",str(self.camera_evidence))
         m=json.loads(self.manifest.read_text())
         observed={i["view"]:i["sha256"] for i in m["images"]}
-        r={"mesh_sha256":m["mesh_sha256"],"sheet_sha256":m["sheet_sha256"],"image_sha256":observed,"observed_image_sha256":observed,"inspection_method":"opened_original_images","observer_basis":"synthetic fixture only; not a human visual approval","observed_at":"2026-12-12T08:00:00Z","decision":"pass","reviewer":"synthetic fixture only","observations":{k:"fixture" for k in ["front","back","side","top","angle"]}}
+        r={"mesh_sha256":m["mesh_sha256"],"sheet_sha256":m["sheet_sha256"],"image_sha256":observed,"observed_image_sha256":observed,"camera_evidence_sha256":m["camera_evidence_sha256"],"inspection_method":"opened_original_images","observer_basis":"synthetic fixture only; not a human visual approval","observed_at":"2026-12-12T08:00:00Z","decision":"pass","reviewer":"synthetic fixture only","observations":{k:"fixture" for k in ["front","back","side","top","angle"]}}
         self.review.write_text(json.dumps(r))
         return r
     def test_pending(self):
