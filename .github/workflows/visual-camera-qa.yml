@@ -7,6 +7,7 @@ on:
       - 'scripts/visual-camera-qa.mjs'
       - 'scripts/visual-review-pack.py'
       - 'scripts/test_visual_review_pack.py'
+      - 'vite.config.ts'
       - '.github/workflows/visual-camera-qa.yml'
   workflow_dispatch:
 jobs:
