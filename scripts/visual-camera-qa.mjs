@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {spawn} from 'node:child_process';
-import {mkdir,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 const folder='visual-camera-evidence';
 await mkdir(folder,{recursive:true});
@@ -34,13 +34,10 @@ try {
   // "模型已同步" is therefore not a valid post-apply signal. Verify the parent scene changed
   // through the editor's actual exhibition export below instead of waiting for that stale label.
   await page.waitForTimeout(250);
-  await page.evaluate(()=>{window.open=(url)=>{window.__visualExport=String(url);return null;};});
-  await page.getByRole('button',{name:'在 RoomBoy 展览馆查看',exact:true}).click();
-  const url=await page.evaluate(()=>window.__visualExport);
-  assert.ok(url,'editor export URL missing');
-  const encoded=new URLSearchParams(new URL(url).hash.slice(1)).get('mesh');
-  assert.ok(encoded,'editor export mesh missing');
-  const raw=Buffer.from(encoded,'base64');
+  const downloadPromise=page.waitForEvent('download');
+  await workspace.getByRole('button',{name:'保存顶点 JSON',exact:true}).click();
+  const download=await downloadPromise;
+  const raw=await readFile(await download.path());
   const mesh=JSON.parse(raw.toString('utf8'));
   assert.ok(mesh.vertices.length>8,'UI inset did not change control mesh');
   await writeFile(folder+'/asymmetric-editor-export.json',raw);
