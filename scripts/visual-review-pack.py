@@ -64,6 +64,11 @@ def main():
             if args.commit and record.get("commit")!=args.commit: raise SystemExit("camera commit mismatch: "+direction)
             if args.run_id and str(record.get("run_id"))!=str(args.run_id): raise SystemExit("camera run mismatch: "+direction)
             camera_by_direction[direction]=record
+        required_directions={"front","back","side","left","right","top","bottom","angle","angleLeft","low","lowLeft"}
+        if set(camera_by_direction)!=required_directions:
+            missing=sorted(required_directions-set(camera_by_direction))
+            extra=sorted(set(camera_by_direction)-required_directions)
+            raise SystemExit("camera set must contain all 11 named views; missing="+",".join(missing)+" extra="+",".join(extra))
         direction_for_view={"front":"front","back":"back","side":"side","top":"top","angle":"angle"}
         for view,path,image in shots:
             direction=direction_for_view.get(view)
@@ -109,6 +114,15 @@ def main():
             raise SystemExit("camera evidence missing or stale")
         if review.get("decision")!="pass" or not isinstance(review.get("reviewer"),str) or not review["reviewer"].strip():
             raise SystemExit("visual review not approved")
+        if args.require_review:
+            if review.get("inspection_method")!="opened_original_images":
+                raise SystemExit("review must attest that original images were opened")
+            if review.get("observed_image_sha256")!={r["view"]:r["sha256"] for r in records}:
+                raise SystemExit("review must bind every actually observed original image")
+            if not isinstance(review.get("observer_basis"),str) or not review["observer_basis"].strip():
+                raise SystemExit("observer basis is required")
+            if not isinstance(review.get("observed_at"),str) or not review["observed_at"].strip():
+                raise SystemExit("observation timestamp is required")
         if duplicate_views:
             explanations=review.get("duplicate_explanations",{})
             if not isinstance(explanations,dict) or any(not isinstance(explanations.get("/".join(pair)),str) or not explanations["/".join(pair)].strip() for pair in duplicate_views):
