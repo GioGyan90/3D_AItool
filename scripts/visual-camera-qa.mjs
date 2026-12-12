@@ -15,23 +15,25 @@ try {
   const page=await browser.newPage({viewport:{width:1680,height:1000}});
   await page.goto('http://127.0.0.1:3000');
   await page.getByRole('button',{name:'布线建模',exact:true}).click();
-  const dialog=page.getByRole('dialog',{name:/场景顶点编辑/});
-  const toolbar=dialog.getByRole('toolbar',{name:'三维视图工具栏'});
-  const canvas=dialog.getByLabel('3D 旋转预览').locator('canvas');
+  // ReferenceTracing is rendered as an in-page workspace, not an ARIA dialog.
+  // startTopologyModeling creates a control-mesh node and mounts that workspace.
+  const workspace=page.locator('body');
+  const toolbar=workspace.getByRole('toolbar',{name:'三维视图工具栏'});
+  const canvas=workspace.getByLabel('3D 旋转预览').locator('canvas');
   const ortho=toolbar.getByRole('button',{name:'正交投影',exact:true});
   if(await ortho.getAttribute('aria-pressed')!=='true')await ortho.click();
   const views={front:['正面',[0,0,1]],back:['背面',[0,0,-1]],side:['侧面',[1,0,0]],left:['左侧',[-1,0,0]],top:['俯视',[0,1,.00025]],bottom:['仰视',[0,-1,.00025]],angle:['3/4',[3,1.2,4]],low:['低角度',[3,-2,4]],angleLeft:['左 3/4',[-3,1.2,4]],lowLeft:['左低角度',[-3,-2,4]]};
   const hash=b=>createHash('sha256').update(b).digest('hex');
-  const faceId=dialog.getByLabel('控制面编号');
+  const faceId=workspace.getByLabel('控制面编号');
   await faceId.fill('0');
   await faceId.dispatchEvent('change');
-  await dialog.getByRole('button',{name:/面内插 · Inset/}).click();
+  await workspace.getByRole('button',{name:/面内插 · Inset/}).click();
   await page.getByRole('status').filter({hasText:'面内插完成'}).waitFor();
   const operationLog=[{operation:'face-inset',face:0,tool:'ReferenceTracing UI',result:'面内插完成'}];
-  await dialog.getByRole('button',{name:'应用到场景',exact:true}).click();
-  await dialog.getByText('模型已同步',{exact:true}).waitFor();
+  await workspace.getByRole('button',{name:'应用到场景',exact:true}).click();
+  await workspace.getByText('模型已同步',{exact:true}).waitFor();
   await page.evaluate(()=>{window.open=(url)=>{window.__visualExport=String(url);return null;};});
-  await dialog.getByRole('button',{name:'在 RoomBoy 展览馆查看',exact:true}).click();
+  await workspace.getByRole('button',{name:'在 RoomBoy 展览馆查看',exact:true}).click();
   const url=await page.evaluate(()=>window.__visualExport);
   const raw=Buffer.from(new URLSearchParams(new URL(url).hash.slice(1)).get('mesh'),'base64');
   const mesh=JSON.parse(raw.toString('utf8'));
