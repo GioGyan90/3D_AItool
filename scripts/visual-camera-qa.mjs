@@ -15,27 +15,29 @@ try {
   const page=await browser.newPage({viewport:{width:1680,height:1000}});
   await page.goto('http://127.0.0.1:3000');
   await page.getByRole('button',{name:'布线建模',exact:true}).click();
-  // ReferenceTracing is rendered as an in-page workspace, not an ARIA dialog.
-  // startTopologyModeling creates a control-mesh node and mounts that workspace.
-  const workspace=page.locator('body');
+  const workspace=page.getByRole('dialog',{name:'场景顶点编辑'});
   const toolbar=workspace.getByRole('toolbar',{name:'三维视图工具栏'});
   const canvas=workspace.getByLabel('3D 旋转预览').locator('canvas');
   const ortho=toolbar.getByRole('button',{name:'正交投影',exact:true});
   if(await ortho.getAttribute('aria-pressed')!=='true')await ortho.click();
   const views={front:['正面',[0,0,1]],back:['背面',[0,0,-1]],side:['侧面',[1,0,0]],left:['左侧',[-1,0,0]],top:['俯视',[0,1,.00025]],bottom:['仰视',[0,-1,.00025]],angle:['3/4',[3,1.2,4]],low:['低角度',[3,-2,4]],angleLeft:['左 3/4',[-3,1.2,4]],lowLeft:['左低角度',[-3,-2,4]]};
   const hash=b=>createHash('sha256').update(b).digest('hex');
+  await workspace.getByRole('button',{name:'塑形',exact:true}).click();
   await workspace.getByRole('button',{name:'展开精确选择',exact:true}).click();
   const faceId=workspace.getByLabel('控制面编号');
   await faceId.fill('0');
-  await workspace.getByRole('button',{name:/面内插 · Inset/}).click();
-  await page.getByRole('status').filter({hasText:'面内插完成'}).waitFor();
+  await workspace.getByRole('button',{name:'面内插 · Inset',exact:true}).click();
+  await workspace.getByRole('status').filter({hasText:'面内插完成'}).waitFor();
   const operationLog=[{operation:'face-inset',face:0,tool:'ReferenceTracing UI',result:'面内插完成'}];
   await workspace.getByRole('button',{name:'应用到场景',exact:true}).click();
   await workspace.getByText('模型已同步',{exact:true}).waitFor();
   await page.evaluate(()=>{window.open=(url)=>{window.__visualExport=String(url);return null;};});
   await workspace.getByRole('button',{name:'在 RoomBoy 展览馆查看',exact:true}).click();
   const url=await page.evaluate(()=>window.__visualExport);
-  const raw=Buffer.from(new URLSearchParams(new URL(url).hash.slice(1)).get('mesh'),'base64');
+  assert.ok(url,'editor export URL missing');
+  const encoded=new URLSearchParams(new URL(url).hash.slice(1)).get('mesh');
+  assert.ok(encoded,'editor export mesh missing');
+  const raw=Buffer.from(encoded,'base64');
   const mesh=JSON.parse(raw.toString('utf8'));
   assert.ok(mesh.vertices.length>8,'UI inset did not change control mesh');
   await writeFile(folder+'/asymmetric-editor-export.json',raw);
@@ -59,20 +61,12 @@ try {
     const screenshot_css_bounds=await canvas.boundingBox();
     assert.ok(screenshot_css_bounds);
     const dpr=await page.evaluate(()=>window.devicePixelRatio);
-    // Playwright clips the canvas using CSS bounds; fractional CSS pixels are
-    // rasterized outward. This is intentionally distinct from the WebGL
-    // drawing-buffer dimensions in e.width/e.height. No post-capture crop.
-    const expected_raster_size=[
-      Math.ceil(screenshot_css_bounds.width*dpr-1e-6),
-      Math.ceil(screenshot_css_bounds.height*dpr-1e-6)
-    ];
+    const expected_raster_size=[Math.ceil(screenshot_css_bounds.width*dpr-1e-6),Math.ceil(screenshot_css_bounds.height*dpr-1e-6)];
     assert.deepEqual(raster_size,expected_raster_size,'PNG raster does not match outward-rounded CSS capture bounds');
     assert.ok(e.width>0&&e.height>0,'missing WebGL drawing-buffer dimensions');
     const after=JSON.parse(await canvas.getAttribute('data-camera-evidence'));
     assert.deepEqual(after,e,'camera changed during screenshot');
-    records.push({...e,renderer_backing_size:[e.width,e.height],raster_size,expected_raster_size,
-      screenshot_css_bounds,device_pixel_ratio:dpr,capture_policy:'canvas locator screenshot; fractional CSS bounds rounded outward; no crop',
-      image:direction+'.png',image_sha256:hash(image),mesh_sha256:hash(raw),captured_at:new Date().toISOString(),commit:process.env.GITHUB_SHA||null,run_id:process.env.GITHUB_RUN_ID||null});
+    records.push({...e,renderer_backing_size:[e.width,e.height],raster_size,expected_raster_size,screenshot_css_bounds,device_pixel_ratio:dpr,capture_policy:'canvas locator screenshot; fractional CSS bounds rounded outward; no crop',image:direction+'.png',image_sha256:hash(image),mesh_sha256:hash(raw),captured_at:new Date().toISOString(),commit:process.env.GITHUB_SHA||null,run_id:process.env.GITHUB_RUN_ID||null});
   }
   await writeFile(folder+'/camera-records.json',JSON.stringify(records,null,2));
 }finally{await browser?.close();server.kill();}
