@@ -58,6 +58,7 @@ class EvidenceTests(unittest.TestCase):
 
     def test_required_review_rejects_missing_camera_evidence(self):
         self.make_review()
+        del self.camera_evidence
         self.run_pack("--review",str(self.review),"--require-review",ok=False)
     def test_stale_mesh(self):
         self.make_review()
