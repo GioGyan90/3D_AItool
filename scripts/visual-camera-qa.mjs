@@ -49,11 +49,20 @@ try {
     const screenshot_css_bounds=await canvas.boundingBox();
     assert.ok(screenshot_css_bounds);
     const dpr=await page.evaluate(()=>window.devicePixelRatio);
-    assert.ok(Math.abs(raster_size[0]-screenshot_css_bounds.width*dpr)<=2 &&
-      Math.abs(raster_size[1]-screenshot_css_bounds.height*dpr)<=2,'raster/CSS bounds mismatch');
+    // Playwright clips the canvas using CSS bounds; fractional CSS pixels are
+    // rasterized outward. This is intentionally distinct from the WebGL
+    // drawing-buffer dimensions in e.width/e.height. No post-capture crop.
+    const expected_raster_size=[
+      Math.ceil(screenshot_css_bounds.width*dpr-1e-6),
+      Math.ceil(screenshot_css_bounds.height*dpr-1e-6)
+    ];
+    assert.deepEqual(raster_size,expected_raster_size,'PNG raster does not match outward-rounded CSS capture bounds');
+    assert.ok(e.width>0&&e.height>0,'missing WebGL drawing-buffer dimensions');
     const after=JSON.parse(await canvas.getAttribute('data-camera-evidence'));
     assert.deepEqual(after,e,'camera changed during screenshot');
-    records.push({...e,raster_size,screenshot_css_bounds,device_pixel_ratio:dpr,image:direction+'.png',image_sha256:hash(image),mesh_sha256:hash(raw),captured_at:new Date().toISOString(),commit:process.env.GITHUB_SHA||null,run_id:process.env.GITHUB_RUN_ID||null});
+    records.push({...e,renderer_backing_size:[e.width,e.height],raster_size,expected_raster_size,
+      screenshot_css_bounds,device_pixel_ratio:dpr,capture_policy:'canvas locator screenshot; fractional CSS bounds rounded outward; no crop',
+      image:direction+'.png',image_sha256:hash(image),mesh_sha256:hash(raw),captured_at:new Date().toISOString(),commit:process.env.GITHUB_SHA||null,run_id:process.env.GITHUB_RUN_ID||null});
   }
   await writeFile(folder+'/camera-records.json',JSON.stringify(records,null,2));
 }finally{await browser?.close();server.kill();}
