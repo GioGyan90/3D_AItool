@@ -33,11 +33,11 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(result.returncode == 0,ok,result.stdout+result.stderr)
         return result
     def make_review(self):
-        self.camera_evidence, _ = self.make_camera_evidence()
+        self.camera_evidence, camera_records = self.make_camera_evidence()
         self.run_pack("--camera-evidence",str(self.camera_evidence))
         m=json.loads(self.manifest.read_text())
         observed={i["view"]:i["sha256"] for i in m["images"]}
-        r={"mesh_sha256":m["mesh_sha256"],"sheet_sha256":m["sheet_sha256"],"image_sha256":observed,"observed_image_sha256":observed,"camera_evidence_sha256":m["camera_evidence_sha256"],"inspection_method":"opened_original_images","observer_basis":"synthetic fixture only; not a human visual approval","observed_at":"2026-12-12T08:00:00Z","decision":"pass","reviewer":"synthetic fixture only","observations":{k:"fixture" for k in ["front","back","side","top","angle"]}}
+        r={"mesh_sha256":m["mesh_sha256"],"sheet_sha256":m["sheet_sha256"],"image_sha256":observed,"observed_image_sha256":observed,"camera_evidence_sha256":m["camera_evidence_sha256"],"observed_camera_image_sha256":{x["direction"]:x["image_sha256"] for x in camera_records},"inspection_method":"opened_original_images","observer_basis":"synthetic fixture only; not a human visual approval","observed_at":"2026-12-12T08:00:00Z","decision":"pass","reviewer":"synthetic fixture only","observations":{k:"synthetic fixture only" for k in (["front","back","side","top","angle"]+["front","back","side","left","top","bottom","angle","angleLeft","low","lowLeft"])}}
         self.review.write_text(json.dumps(r))
         return r
     def test_pending(self):
@@ -90,6 +90,12 @@ class EvidenceTests(unittest.TestCase):
         with Image.open(self.paths[0]) as im:
             im.save(self.paths[0],compress_level=0)
         self.run_pack("--review",str(self.review),"--require-review",ok=False)
+    def test_required_review_rejects_unobserved_camera_image(self):
+        r=self.make_review()
+        del r["observed_camera_image_sha256"]["low"]
+        self.review.write_text(json.dumps(r))
+        self.run_pack("--review",str(self.review),"--require-review",ok=False)
+
     def test_valid_fixture_record(self):
         self.make_review()
         self.run_pack("--review",str(self.review),"--require-review")
