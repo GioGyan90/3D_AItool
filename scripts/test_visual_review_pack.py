@@ -92,7 +92,7 @@ class EvidenceTests(unittest.TestCase):
         for direction,suffix in [("front","正面"),("back","背面"),("side","侧面"),("top","top"),("angle","3/4")]:
             path=self.root/(self.stage+"-"+suffix+".png")
             bounds={"width":200.0,"height":200.0,"x":0.0,"y":0.0}
-            records.append({"direction":direction,"image":path.name,
+            records.append({"direction":direction,"image":path.relative_to(self.root).as_posix(),
                 "image_sha256":hashlib.sha256(path.read_bytes()).hexdigest(),
                 "raster_size":[200,200],"expected_raster_size":[200,200],
                 "renderer_backing_size":[200,200],"width":200,"height":200,
