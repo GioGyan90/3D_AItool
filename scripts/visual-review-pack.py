@@ -64,7 +64,7 @@ def main():
             if args.commit and record.get("commit")!=args.commit: raise SystemExit("camera commit mismatch: "+direction)
             if args.run_id and str(record.get("run_id"))!=str(args.run_id): raise SystemExit("camera run mismatch: "+direction)
             camera_by_direction[direction]=record
-        required_directions={"front","back","side","left","right","top","bottom","angle","angleLeft","low","lowLeft"}
+        required_directions={"front","back","side","left","top","bottom","angle","angleLeft","low","lowLeft"}
         if set(camera_by_direction)!=required_directions:
             missing=sorted(required_directions-set(camera_by_direction))
             extra=sorted(set(camera_by_direction)-required_directions)
