@@ -34,6 +34,7 @@ def main():
     if args.camera_evidence:
         camera_hash=digest(args.camera_evidence)
     shots=[]
+    camera_image_hashes={}
     for view, suffix in required.items():
         path=root/(stage+"-"+suffix+".png")
         if not path.is_file(): raise SystemExit("missing required view: "+view)
@@ -66,6 +67,7 @@ def main():
             if args.commit and record.get("commit")!=args.commit: raise SystemExit("camera commit mismatch: "+direction)
             if args.run_id and str(record.get("run_id"))!=str(args.run_id): raise SystemExit("camera run mismatch: "+direction)
             camera_by_direction[direction]=record
+            camera_image_hashes[direction]=record["image_sha256"]
         required_directions={"front","back","side","left","top","bottom","angle","angleLeft","low","lowLeft"}
         if set(camera_by_direction)!=required_directions:
             missing=sorted(required_directions-set(camera_by_direction))
@@ -102,7 +104,7 @@ def main():
         records.append({"view":view,"path":str(path.relative_to(root)),"sha256":digest(path),"size":list(im.size)})
     sheet_path=root/(stage+"-visual-review.jpg")
     sheet.save(sheet_path,quality=92)
-    manifest={"schema":3,"stage":stage,"packaged_at":datetime.now(timezone.utc).isoformat(),"run_id":args.run_id,"artifact_id":args.artifact_id,"commit":args.commit,"camera_evidence_sha256":camera_hash,"duplicate_views":duplicate_views,"camera_verification":"manual_required","crop_verification":"manual_required","mesh_sha256":mesh_hash,"sheet_sha256":digest(sheet_path),"images":records,"visual_status":"pending","geometry_status":"not_checked"}
+    manifest={"schema":3,"stage":stage,"packaged_at":datetime.now(timezone.utc).isoformat(),"run_id":args.run_id,"artifact_id":args.artifact_id,"commit":args.commit,"camera_evidence_sha256":camera_hash,"camera_images":camera_image_hashes,"duplicate_views":duplicate_views,"camera_verification":"manual_required","crop_verification":"manual_required","mesh_sha256":mesh_hash,"sheet_sha256":digest(sheet_path),"images":records,"visual_status":"pending","geometry_status":"not_checked"}
     (root/(stage+"-review-manifest.json")).write_text(json.dumps(manifest,indent=2),encoding="utf-8")
     print("VISUAL_REVIEW_PENDING",sheet_path,mesh_hash)
     if args.require_review and not args.review: raise SystemExit("visual review required")
@@ -120,7 +122,9 @@ def main():
             if review.get("inspection_method")!="opened_original_images":
                 raise SystemExit("review must attest that original images were opened")
             if review.get("observed_image_sha256")!={r["view"]:r["sha256"] for r in records}:
-                raise SystemExit("review must bind every actually observed original image")
+                raise SystemExit("review must bind every packaged original image")
+            if review.get("observed_camera_image_sha256")!=camera_image_hashes:
+                raise SystemExit("review must bind every actually observed camera original image")
             if not isinstance(review.get("observer_basis"),str) or not review["observer_basis"].strip():
                 raise SystemExit("observer basis is required")
             if not isinstance(review.get("observed_at"),str) or not review["observed_at"].strip():
@@ -130,7 +134,8 @@ def main():
             if not isinstance(explanations,dict) or any(not isinstance(explanations.get("/".join(pair)),str) or not explanations["/".join(pair)].strip() for pair in duplicate_views):
                 raise SystemExit("duplicate views require explicit reviewer explanation")
         observations=review.get("observations",{})
-        if not isinstance(observations,dict) or any(not isinstance(observations.get(k),str) or not observations[k].strip() for k in [r["view"] for r in records]):
+        required_observations=([r["view"] for r in records]+list(camera_image_hashes)) if args.require_review else [r["view"] for r in records]
+        if not isinstance(observations,dict) or any(not isinstance(observations.get(k),str) or not observations[k].strip() for k in required_observations):
             raise SystemExit("missing per-view observations")
         manifest["visual_status"]="reviewer_reported_pass"
         manifest["review"]=review
