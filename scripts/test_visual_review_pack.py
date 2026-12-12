@@ -51,6 +51,10 @@ class EvidenceTests(unittest.TestCase):
         self.run_pack(ok=False)
     def test_missing_review(self):
         self.run_pack("--require-review",ok=False)
+
+    def test_required_review_rejects_missing_camera_evidence(self):
+        self.make_review()
+        self.run_pack("--review",str(self.review),"--require-review",ok=False)
     def test_stale_mesh(self):
         self.make_review()
         self.mesh.write_text('{"vertices":[[1,2,3]],"faces":[]}')
