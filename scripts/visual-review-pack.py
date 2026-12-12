@@ -69,7 +69,7 @@ def main():
             direction=direction_for_view.get(view)
             record=camera_by_direction.get(direction)
             if not record: raise SystemExit("camera evidence missing required view: "+view)
-            if record.get("image")!=path.name or record.get("image_sha256")!=digest(path):
+            if pathlib.PurePosixPath(str(record.get("image",""))).as_posix()!=path.relative_to(root).as_posix() or record.get("image_sha256")!=digest(path):
                 raise SystemExit("camera record does not bind packaged original image: "+view)
     hashes=[digest(path) for _,path,_ in shots]
     for i,(view,path,im) in enumerate(shots):
