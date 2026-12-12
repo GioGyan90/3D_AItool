@@ -36,9 +36,19 @@ try {
   await page.waitForTimeout(250);
   // Scene-edit mode omits the standalone JSON-save button. Export the applied
   // scene through the real RoomBoy exhibition handoff and decode its URL payload.
-  const popupPromise=page.waitForEvent('popup');
-  await workspace.getByRole('button',{name:'在 RoomBoy 展览馆查看',exact:true}).click();
-  const popup=await popupPromise;
+  const exhibitButton=workspace.getByRole('button',{name:'在 RoomBoy 展览馆查看',exact:true});
+  const buttonState=await exhibitButton.evaluate(el=>({disabled:el.disabled,html:el.outerHTML}));
+  await writeFile(folder+'/pre-exhibition-diagnostic.json',JSON.stringify({buttonState,dialogText:await workspace.innerText(),url:page.url()},null,2));
+  await workspace.screenshot({path:folder+'/editor-before-exhibition.png'});
+  const popupPromise=page.waitForEvent('popup',{timeout:8000});
+  await exhibitButton.click();
+  let popup;
+  try { popup=await popupPromise; }
+  catch(error) {
+    await page.screenshot({path:folder+'/page-popup-timeout.png',fullPage:true});
+    await writeFile(folder+'/popup-timeout.txt',String(error));
+    throw error;
+  }
   await popup.waitForLoadState('domcontentloaded').catch(()=>{});
   const payload=new URLSearchParams(popup.url().split('#')[1]||'').get('mesh');
   assert.ok(payload,'exhibition handoff did not contain edited mesh payload');
