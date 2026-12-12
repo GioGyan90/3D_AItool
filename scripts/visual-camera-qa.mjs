@@ -21,15 +21,23 @@ try {
   const ortho=toolbar.getByRole('button',{name:'正交投影',exact:true});
   if(await ortho.getAttribute('aria-pressed')!=='true')await ortho.click();
   const views={front:['正面',[0,0,1]],back:['背面',[0,0,-1]],side:['侧面',[1,0,0]],left:['左侧',[-1,0,0]],top:['俯视',[0,1,.00025]],bottom:['仰视',[0,-1,.00025]],angle:['3/4',[3,1.2,4]],low:['低角度',[3,-2,4]],angleLeft:['左 3/4',[-3,1.2,4]],lowLeft:['左低角度',[-3,-2,4]]};
+  const hash=b=>createHash('sha256').update(b).digest('hex');
+  const faceId=dialog.getByLabel('控制面编号');
+  await faceId.fill('0');
+  await faceId.dispatchEvent('change');
+  await dialog.getByRole('button',{name:/面内插 · Inset/}).click();
+  await page.getByRole('status').filter({hasText:'面内插完成'}).waitFor();
+  const operationLog=[{operation:'face-inset',face:0,tool:'ReferenceTracing UI',result:'面内插完成'}];
+  await dialog.getByRole('button',{name:'应用到场景',exact:true}).click();
+  await dialog.getByText('模型已同步',{exact:true}).waitFor();
   await page.evaluate(()=>{window.open=(url)=>{window.__visualExport=String(url);return null;};});
   await dialog.getByRole('button',{name:'在 RoomBoy 展览馆查看',exact:true}).click();
   const url=await page.evaluate(()=>window.__visualExport);
   const raw=Buffer.from(new URLSearchParams(new URL(url).hash.slice(1)).get('mesh'),'base64');
   const mesh=JSON.parse(raw.toString('utf8'));
-  assert.equal(mesh.vertices.length,8);
-  const hash=b=>createHash('sha256').update(b).digest('hex');
-  await writeFile(folder+'/cube-editor-export.json',raw);
-  await writeFile(folder+'/cube-operations.json',JSON.stringify({fixture:'unmodified editor cube',operations:[],mesh_sha256:hash(raw)}));
+  assert.ok(mesh.vertices.length>8,'UI inset did not change control mesh');
+  await writeFile(folder+'/asymmetric-editor-export.json',raw);
+  await writeFile(folder+'/asymmetric-operations.json',JSON.stringify({fixture:'editor-generated inset cube',operations:operationLog,mesh_sha256:hash(raw)}));
   const records=[];
   for(const [direction,[label,expected]] of Object.entries(views)){
     await toolbar.getByRole('button',{name:label,exact:true}).click();
