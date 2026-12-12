@@ -24,9 +24,9 @@ try {
   if(await ortho.getAttribute('aria-pressed')!=='true')await ortho.click();
   const views={front:['正面',[0,0,1]],back:['背面',[0,0,-1]],side:['侧面',[1,0,0]],left:['左侧',[-1,0,0]],top:['俯视',[0,1,.00025]],bottom:['仰视',[0,-1,.00025]],angle:['3/4',[3,1.2,4]],low:['低角度',[3,-2,4]],angleLeft:['左 3/4',[-3,1.2,4]],lowLeft:['左低角度',[-3,-2,4]]};
   const hash=b=>createHash('sha256').update(b).digest('hex');
+  await workspace.getByRole('button',{name:'展开精确选择',exact:true}).click();
   const faceId=workspace.getByLabel('控制面编号');
   await faceId.fill('0');
-  await faceId.dispatchEvent('change');
   await workspace.getByRole('button',{name:/面内插 · Inset/}).click();
   await page.getByRole('status').filter({hasText:'面内插完成'}).waitFor();
   const operationLog=[{operation:'face-inset',face:0,tool:'ReferenceTracing UI',result:'面内插完成'}];
