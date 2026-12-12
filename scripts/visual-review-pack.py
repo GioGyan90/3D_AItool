@@ -18,6 +18,8 @@ def main():
     p.add_argument("--require-review",action="store_true")
     p.add_argument("--camera-evidence",type=pathlib.Path)
     args=p.parse_args()
+    if args.require_review and not args.camera_evidence:
+        raise SystemExit("camera evidence is mandatory for a required visual review")
     root=args.folder.resolve()
     stage=args.stage
     if not re.fullmatch(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*", stage): raise SystemExit("invalid stage")
