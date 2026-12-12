@@ -30,7 +30,10 @@ try {
   await workspace.getByRole('status').filter({hasText:'面内插完成'}).waitFor();
   const operationLog=[{operation:'face-inset',face:0,tool:'ReferenceTracing UI',result:'面内插完成'}];
   await workspace.getByRole('button',{name:'应用到场景',exact:true}).click();
-  await workspace.getByText('模型已同步',{exact:true}).waitFor();
+  // The scene-edit panel intentionally keeps its local mesh marked dirty until it is closed;
+  // "模型已同步" is therefore not a valid post-apply signal. Verify the parent scene changed
+  // through the editor's actual exhibition export below instead of waiting for that stale label.
+  await page.waitForTimeout(250);
   await page.evaluate(()=>{window.open=(url)=>{window.__visualExport=String(url);return null;};});
   await workspace.getByRole('button',{name:'在 RoomBoy 展览馆查看',exact:true}).click();
   const url=await page.evaluate(()=>window.__visualExport);
