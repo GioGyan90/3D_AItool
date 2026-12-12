@@ -34,11 +34,17 @@ try {
   // "模型已同步" is therefore not a valid post-apply signal. Verify the parent scene changed
   // through the editor's actual exhibition export below instead of waiting for that stale label.
   await page.waitForTimeout(250);
-  const downloadPromise=page.waitForEvent('download');
-  await workspace.getByRole('button',{name:'保存顶点 JSON',exact:true}).click();
-  const download=await downloadPromise;
-  const raw=await readFile(await download.path());
+  // Scene-edit mode omits the standalone JSON-save button. Export the applied
+  // scene through the real RoomBoy exhibition handoff and decode its URL payload.
+  const popupPromise=page.waitForEvent('popup');
+  await workspace.getByRole('button',{name:'在 RoomBoy 展览馆查看',exact:true}).click();
+  const popup=await popupPromise;
+  await popup.waitForLoadState('domcontentloaded').catch(()=>{});
+  const payload=new URLSearchParams(popup.url().split('#')[1]||'').get('mesh');
+  assert.ok(payload,'exhibition handoff did not contain edited mesh payload');
+  const raw=Buffer.from(payload,'base64');
   const mesh=JSON.parse(raw.toString('utf8'));
+  await popup.close();
   assert.ok(mesh.vertices.length>8,'UI inset did not change control mesh');
   await writeFile(folder+'/asymmetric-editor-export.json',raw);
   await writeFile(folder+'/asymmetric-operations.json',JSON.stringify({fixture:'editor-generated inset cube',operations:operationLog,mesh_sha256:hash(raw)}));
