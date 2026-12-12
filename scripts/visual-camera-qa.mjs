@@ -35,7 +35,7 @@ try {
   // through the editor's actual exhibition export below instead of waiting for that stale label.
   await page.waitForTimeout(250);
   await page.evaluate(()=>{window.open=(url)=>{window.__visualExport=String(url);return null;};});
-  await workspace.getByRole('button',{name:'在 RoomBoy 展览馆查看',exact:true}).click();
+  await page.getByRole('button',{name:'在 RoomBoy 展览馆查看',exact:true}).click();
   const url=await page.evaluate(()=>window.__visualExport);
   assert.ok(url,'editor export URL missing');
   const encoded=new URLSearchParams(new URL(url).hash.slice(1)).get('mesh');
