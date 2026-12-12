@@ -72,7 +72,7 @@ def main():
         if set(camera_by_direction)!=required_directions:
             missing=sorted(required_directions-set(camera_by_direction))
             extra=sorted(set(camera_by_direction)-required_directions)
-            raise SystemExit("camera set must contain all 11 named views; missing="+",".join(missing)+" extra="+",".join(extra))
+            raise SystemExit("camera set must contain all 10 named views; missing="+",".join(missing)+" extra="+",".join(extra))
         direction_for_view={"front":"front","back":"back","side":"side","top":"top","angle":"angle"}
         for view,path,image in shots:
             direction=direction_for_view.get(view)
