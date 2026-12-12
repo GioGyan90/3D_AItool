@@ -9,6 +9,9 @@ export default defineConfig(({mode}) => {
   return {
     base: pages ? './' : '/',
     plugins: [react(), tailwindcss()],
+    // The checked-in Pages build under docs/studio is a deployment artifact,
+    // not a Vite source entry. Restrict dependency crawling to the real app.
+    optimizeDeps: { entries: ['index.html'] },
     define: {
       'process.env.GEMINI_API_KEY': JSON.stringify(apiKey),
     },
