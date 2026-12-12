@@ -39,6 +39,38 @@ def main():
         if min(im.size)<100 or max(b-a for a,b in im.getextrema())<15:
             raise SystemExit("blank or undersized image: "+view)
         shots.append((view,path,im))
+    if args.camera_evidence:
+        camera_records=json.loads(args.camera_evidence.read_text(encoding="utf-8"))
+        if not isinstance(camera_records,list) or not camera_records: raise SystemExit("invalid camera evidence records")
+        camera_by_direction={}
+        for record in camera_records:
+            direction=record.get("direction")
+            if not isinstance(direction,str) or direction in camera_by_direction: raise SystemExit("missing or duplicate camera direction")
+            image_path=root/str(record.get("image",""))
+            if not image_path.is_file(): raise SystemExit("camera image missing: "+direction)
+            if digest(image_path)!=record.get("image_sha256"): raise SystemExit("camera image hash mismatch: "+direction)
+            image=Image.open(image_path)
+            raster=list(image.size)
+            if raster!=record.get("raster_size") or raster!=record.get("expected_raster_size"):
+                raise SystemExit("camera raster dimensions mismatch: "+direction)
+            if record.get("renderer_backing_size")!=[record.get("width"),record.get("height")]:
+                raise SystemExit("renderer backing dimensions mismatch: "+direction)
+            bounds=record.get("screenshot_css_bounds") or {}
+            dpr=record.get("device_pixel_ratio")
+            expected=[__import__("math").ceil(bounds.get("width",0)*dpr-1e-6),__import__("math").ceil(bounds.get("height",0)*dpr-1e-6)] if isinstance(dpr,(int,float)) else []
+            if expected!=raster: raise SystemExit("CSS/DPR raster expectation mismatch: "+direction)
+            if "no crop" not in str(record.get("capture_policy","")): raise SystemExit("capture policy missing no-crop assertion: "+direction)
+            if record.get("mesh_sha256")!=mesh_hash: raise SystemExit("camera mesh hash mismatch: "+direction)
+            if args.commit and record.get("commit")!=args.commit: raise SystemExit("camera commit mismatch: "+direction)
+            if args.run_id and str(record.get("run_id"))!=str(args.run_id): raise SystemExit("camera run mismatch: "+direction)
+            camera_by_direction[direction]=record
+        direction_for_view={"front":"front","back":"back","side":"side","top":"top","angle":"angle"}
+        for view,path,image in shots:
+            direction=direction_for_view.get(view)
+            record=camera_by_direction.get(direction)
+            if not record: raise SystemExit("camera evidence missing required view: "+view)
+            if record.get("image")!=path.name or record.get("image_sha256")!=digest(path):
+                raise SystemExit("camera record does not bind packaged original image: "+view)
     hashes=[digest(path) for _,path,_ in shots]
     for i,(view,path,im) in enumerate(shots):
         for other,other_path,other_im in shots[:i]:
