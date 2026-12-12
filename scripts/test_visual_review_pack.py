@@ -84,5 +84,46 @@ class EvidenceTests(unittest.TestCase):
         self.make_review()
         self.run_pack("--review",str(self.review),"--require-review")
         self.assertEqual(json.loads(self.manifest.read_text())["visual_status"],"reviewer_reported_pass")
+
+    def make_camera_evidence(self):
+        import hashlib
+        mesh_hash=hashlib.sha256(self.mesh.read_bytes()).hexdigest()
+        records=[]
+        for direction,suffix in [("front","正面"),("back","背面"),("side","侧面"),("top","top"),("angle","3/4")]:
+            path=self.root/(self.stage+"-"+suffix+".png")
+            bounds={"width":200.0,"height":200.0,"x":0.0,"y":0.0}
+            records.append({"direction":direction,"image":path.name,
+                "image_sha256":hashlib.sha256(path.read_bytes()).hexdigest(),
+                "raster_size":[200,200],"expected_raster_size":[200,200],
+                "renderer_backing_size":[200,200],"width":200,"height":200,
+                "screenshot_css_bounds":bounds,"device_pixel_ratio":1,
+                "capture_policy":"no crop; outward rounded CSS raster",
+                "mesh_sha256":mesh_hash})
+        evidence=self.root/"camera-records.json"
+        evidence.write_text(json.dumps(records))
+        return evidence,records
+    def test_camera_evidence_valid(self):
+        evidence,_=self.make_camera_evidence()
+        self.run_pack("--camera-evidence",str(evidence))
+    def test_camera_image_hash_mismatch(self):
+        evidence,records=self.make_camera_evidence()
+        records[0]["image_sha256"]="0"*64
+        evidence.write_text(json.dumps(records))
+        self.run_pack("--camera-evidence",str(evidence),ok=False)
+    def test_camera_mesh_hash_mismatch(self):
+        evidence,records=self.make_camera_evidence()
+        records[0]["mesh_sha256"]="0"*64
+        evidence.write_text(json.dumps(records))
+        self.run_pack("--camera-evidence",str(evidence),ok=False)
+    def test_camera_raster_mismatch(self):
+        evidence,records=self.make_camera_evidence()
+        records[0]["expected_raster_size"]=[201,200]
+        evidence.write_text(json.dumps(records))
+        self.run_pack("--camera-evidence",str(evidence),ok=False)
+    def test_camera_missing_required_direction(self):
+        evidence,records=self.make_camera_evidence()
+        evidence.write_text(json.dumps(records[:-1]))
+        self.run_pack("--camera-evidence",str(evidence),ok=False)
+
 if __name__=="__main__":
     unittest.main()
