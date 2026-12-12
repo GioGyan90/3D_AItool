@@ -32,7 +32,8 @@ class EvidenceTests(unittest.TestCase):
     def make_review(self):
         self.run_pack()
         m=json.loads(self.manifest.read_text())
-        r={"mesh_sha256":m["mesh_sha256"],"sheet_sha256":m["sheet_sha256"],"image_sha256":{i["view"]:i["sha256"] for i in m["images"]},"decision":"pass","reviewer":"synthetic fixture only","observations":{k:"fixture" for k in ["front","back","side","top","angle"]}}
+        observed={i["view"]:i["sha256"] for i in m["images"]}
+        r={"mesh_sha256":m["mesh_sha256"],"sheet_sha256":m["sheet_sha256"],"image_sha256":observed,"observed_image_sha256":observed,"inspection_method":"opened_original_images","observer_basis":"synthetic fixture only; not a human visual approval","observed_at":"2026-12-12T08:00:00Z","decision":"pass","reviewer":"synthetic fixture only","observations":{k:"fixture" for k in ["front","back","side","top","angle"]}}
         self.review.write_text(json.dumps(r))
         return r
     def test_pending(self):
@@ -89,7 +90,8 @@ class EvidenceTests(unittest.TestCase):
         import hashlib
         mesh_hash=hashlib.sha256(self.mesh.read_bytes()).hexdigest()
         records=[]
-        for direction,suffix in [("front","正面"),("back","背面"),("side","侧面"),("top","top"),("angle","3/4")]:
+        camera_views=[("front","正面"),("back","背面"),("side","侧面"),("left","侧面"),("top","top"),("bottom","top"),("angle","3/4"),("angleLeft","3/4"),("low","3/4"),("lowLeft","3/4")]
+        for direction,suffix in camera_views:
             path=self.root/(self.stage+"-"+suffix+".png")
             bounds={"width":200.0,"height":200.0,"x":0.0,"y":0.0}
             records.append({"direction":direction,"image":path.relative_to(self.root).as_posix(),
