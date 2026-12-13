@@ -89,7 +89,7 @@ try {
   const records=[];
   for(const [direction,[label,expected]] of Object.entries(views)){
     await workspaceForCapture.getByRole('toolbar',{name:'三维视图工具栏'}).getByRole('button',{name:label,exact:true}).click();
-    await page.waitForFunction(({direction})=>{const el=document.querySelector('[aria-label="3D 旋转预览"] canvas');const e=JSON.parse(el?.dataset.cameraEvidence||'{}');return e.direction===direction&&e.projection==='orthographic';},{direction});
+    await page.waitForFunction(({direction})=>{const el=document.querySelector('[aria-label="3D 旋转预览"] canvas');const e=JSON.parse(el?.dataset.cameraEvidence||'{}');return e.direction===direction&&e.projection==='orthographic';},null,{direction});
     const e=JSON.parse(await canvas.getAttribute('data-camera-evidence'));
     const [x,y,z,w]=e.quaternion;
     const actual=[2*(x*z+w*y),2*(y*z-w*x),1-2*(x*x+y*y)];
