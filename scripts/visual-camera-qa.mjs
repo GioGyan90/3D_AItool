@@ -46,20 +46,29 @@ try {
   // exact browser-generated project payload while retaining the real menu/UI action.
   await page.evaluate(() => {
     window.__studioProjectDownload = null;
-    document.addEventListener('click', event => {
-      const anchor = event.target instanceof Element ? event.target.closest('a[download]') : null;
-      if (!anchor || !anchor.href.startsWith('blob:')) return;
-      event.preventDefault();
-      const href = anchor.href;
-      const filename = anchor.download;
-      fetch(href).then(response => response.text()).then(content => {
-        window.__studioProjectDownload = {filename, content};
-      });
-    }, true);
+    const blobs = new Map();
+    const originalCreate = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = blob => {
+      const url = originalCreate(blob);
+      blobs.set(url, blob);
+      return url;
+    };
+    const originalClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      if (this.hasAttribute('download') && this.href.startsWith('blob:')) {
+        const blob = blobs.get(this.href);
+        if (blob) {
+          const filename = this.download;
+          window.__studioProjectDownload = blob.text().then(content => ({filename, content}));
+        }
+      }
+      return originalClick.call(this);
+    };
   });
   await page.getByRole('menuitem',{name:'保存项目',exact:true}).click();
-  await page.waitForFunction(() => !!window.__studioProjectDownload?.content);
-  const capturedProject = await page.evaluate(() => window.__studioProjectDownload);
+  await page.waitForFunction(() => window.__studioProjectDownload instanceof Promise);
+  const capturedProject = await page.evaluate(async () => await window.__studioProjectDownload);
+  assert.ok(capturedProject?.content?.length>0,'project-save UI produced no Blob payload');
   await writeFile(folder+'/asymmetric-editor-export.shape3d.json', capturedProject.content);
   const raw=await readFile(folder+'/asymmetric-editor-export.shape3d.json');
   const project=JSON.parse(raw.toString('utf8'));
