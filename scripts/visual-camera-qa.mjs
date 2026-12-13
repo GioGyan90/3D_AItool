@@ -36,18 +36,32 @@ try {
   await workspace.getByRole('button',{name:'面内插 · Inset',exact:true}).click();
   await workspace.getByRole('status').filter({hasText:'面内插完成'}).waitFor();
   const operationLog=[{operation:'face-inset',face:0,tool:'ReferenceTracing UI',result:'面内插完成'}];
-  // Save the edited duplicate directly from the real scene-edit dialog.
-  // Do not close the editor or use the RoomBoy exhibition handoff: camera
-  // capture and mesh export must refer to the same live control mesh.
+  // Apply the edited control mesh back to the selected scene node using the
+  // editor's real commit action. The parent scene then owns the modified mesh.
+  await workspace.getByRole('button',{name:'应用到场景',exact:true}).click();
+  await workspace.waitFor({state:'hidden'});
+  const projectMenu=page.getByRole('button',{name:/项目/});
+  await projectMenu.click();
   const savePromise=page.waitForEvent('download');
-  await workspace.getByRole('button',{name:'保存顶点 JSON',exact:true}).click();
+  await page.getByRole('menuitem',{name:'保存项目',exact:true}).click();
   const savedDownload=await savePromise;
-  await savedDownload.saveAs(folder+'/asymmetric-editor-export.json');
-  const raw=await readFile(folder+'/asymmetric-editor-export.json');
-  const mesh=JSON.parse(raw.toString('utf8'));
+  await savedDownload.saveAs(folder+'/asymmetric-editor-export.shape3d.json');
+  const raw=await readFile(folder+'/asymmetric-editor-export.shape3d.json');
+  const project=JSON.parse(raw.toString('utf8'));
+  const editedNode=project.nodes.find(n=>n.id==='h07-qa-copy');
+  assert.ok(editedNode?.controlMesh,'saved project omitted the edited H07 duplicate control mesh');
+  const mesh=editedNode.controlMesh;
   assert.ok(mesh.vertices.length>96,'UI inset did not add control vertices');
   assert.ok(mesh.faces.length>=94,'saved duplicate lost faces');
-  await writeFile(folder+'/asymmetric-operations.json',JSON.stringify({fixture:'h07-qa-copy imported from shape3d project',source:'RoomBoy H07 duplicate',operations:operationLog,mesh_sha256:hash(raw),vertexCount:mesh.vertices.length,faceCount:mesh.faces.length},null,2));
+  assert.notDeepEqual(mesh,JSON.parse((await readFile('scripts/fixtures/h07-visual-qa-duplicate.shape3d.json')).toString()).nodes.find(n=>n.id==='h07-qa-copy').controlMesh,'saved control mesh did not change from H07 fixture');
+  await writeFile(folder+'/asymmetric-operations.json',JSON.stringify({fixture:'h07-qa-copy imported from shape3d project',source:'RoomBoy H07 duplicate',operations:operationLog,mesh_sha256:hash(Buffer.from(JSON.stringify(mesh))),vertexCount:mesh.vertices.length,faceCount:mesh.faces.length,project_file_sha256:hash(raw)},null,2));
+  // Re-open the exact edited node for camera evidence; no geometry changes occur
+  // between the saved project and the ten captures.
+  await page.getByLabel('打开项目文件').setInputFiles(folder+'/asymmetric-editor-export.shape3d.json');
+  await page.getByRole('button',{name:'编辑顶点',exact:true}).click();
+  const captureWorkspace=page.getByRole('dialog',{name:'场景顶点编辑'});
+  await captureWorkspace.waitFor({state:'visible'});
+  const workspaceForCapture=captureWorkspace;
   const records=[];
   for(const [direction,[label,expected]] of Object.entries(views)){
     await toolbar.getByRole('button',{name:label,exact:true}).click();
