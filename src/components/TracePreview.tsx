@@ -216,7 +216,8 @@ export function TracePreview(props:Props){
     return {center:sphere.center,radius:Math.max(sphere.radius,.05)};
   },[props.data.faces,props.inspection?.faces]);
   return <Canvas key={props.orthographic?'ortho':'perspective'} orthographic={props.orthographic} camera={props.orthographic?{position:[3,1.2,4],near:.001,far:100000}:{position:[3,1.2,4],fov:40}} gl={{antialias:true,localClippingEnabled:true}}
-    raycaster={{params:{Points:{threshold:.045},Line:{threshold:.045}} as any}}>
+    raycaster={{params:{Points:{threshold:.045},Line:{threshold:.045}} as any}}
+    onCreated={({gl})=>{gl.domElement.dataset.previewCanvas='true';gl.domElement.setAttribute('aria-label','实际三维预览画布')}}>
     <color attach="background" args={['#303030']}/>
     <ambientLight intensity={1.6}/><directionalLight position={[3,4,5]} intensity={props.symmetricLight ? .65:1.3}/><directionalLight position={[-3,4,5]} intensity={props.symmetricLight ? .65:0}/>
     {!props.inspection&&props.references?.map(plane=><ReferencePlane key={plane.id} plane={plane}/>)}
