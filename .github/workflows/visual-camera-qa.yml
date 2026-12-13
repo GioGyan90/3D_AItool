@@ -31,3 +31,5 @@ jobs:
         with:
           name: visual-camera-evidence
           path: visual-camera-evidence/
+
+# Re-run camera evidence validation after the Playwright waitForFunction argument fix.
