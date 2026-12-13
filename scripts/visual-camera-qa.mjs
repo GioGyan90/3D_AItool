@@ -42,10 +42,25 @@ try {
   await workspace.waitFor({state:'hidden'});
   const projectMenu=page.getByRole('button',{name:/项目/});
   await projectMenu.click();
-  const savePromise=page.waitForEvent('download');
+  // saveProject creates and clicks a Blob-backed <a download>. Capture that
+  // exact browser-generated project payload while retaining the real menu/UI action.
+  await page.evaluate(() => {
+    window.__studioProjectDownload = null;
+    document.addEventListener('click', event => {
+      const anchor = event.target instanceof Element ? event.target.closest('a[download]') : null;
+      if (!anchor || !anchor.href.startsWith('blob:')) return;
+      event.preventDefault();
+      const href = anchor.href;
+      const filename = anchor.download;
+      fetch(href).then(response => response.text()).then(content => {
+        window.__studioProjectDownload = {filename, content};
+      });
+    }, true);
+  });
   await page.getByRole('menuitem',{name:'保存项目',exact:true}).click();
-  const savedDownload=await savePromise;
-  await savedDownload.saveAs(folder+'/asymmetric-editor-export.shape3d.json');
+  await page.waitForFunction(() => !!window.__studioProjectDownload?.content);
+  const capturedProject = await page.evaluate(() => window.__studioProjectDownload);
+  await writeFile(folder+'/asymmetric-editor-export.shape3d.json', capturedProject.content);
   const raw=await readFile(folder+'/asymmetric-editor-export.shape3d.json');
   const project=JSON.parse(raw.toString('utf8'));
   const editedNode=project.nodes.find(n=>n.id==='h07-qa-copy');
@@ -64,7 +79,7 @@ try {
   const workspaceForCapture=captureWorkspace;
   const records=[];
   for(const [direction,[label,expected]] of Object.entries(views)){
-    await toolbar.getByRole('button',{name:label,exact:true}).click();
+    await workspaceForCapture.getByRole('toolbar',{name:'三维视图工具栏'}).getByRole('button',{name:label,exact:true}).click();
     await page.waitForFunction(({direction})=>{const el=document.querySelector('[aria-label="3D 旋转预览"] canvas');const e=JSON.parse(el?.dataset.cameraEvidence||'{}');return e.direction===direction&&e.projection==='orthographic';},{direction});
     const e=JSON.parse(await canvas.getAttribute('data-camera-evidence'));
     const [x,y,z,w]=e.quaternion;
