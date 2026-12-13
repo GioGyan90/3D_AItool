@@ -85,6 +85,12 @@ try {
   await page.getByRole('button',{name:'编辑顶点',exact:true}).click();
   const captureWorkspace=page.getByRole('dialog',{name:'场景顶点编辑'});
   await captureWorkspace.waitFor({state:'visible'});
+  // Re-import creates a fresh editor instance whose camera defaults to perspective.
+  // Re-apply orthographic mode in this second, actual UI session before evidence capture.
+  const captureToolbar=captureWorkspace.getByRole('toolbar',{name:'三维视图工具栏'});
+  const captureOrtho=captureToolbar.getByRole('button',{name:'正交投影',exact:true});
+  if(await captureOrtho.getAttribute('aria-pressed')!=='true') await captureOrtho.click();
+  await page.waitForFunction(()=>{const el=document.querySelector('canvas[data-preview-canvas="true"]');if(!el)return false;try{return JSON.parse(el.dataset.cameraEvidence||'{}').projection==='orthographic'}catch{return false;}},{timeout:10000});
   const workspaceForCapture=captureWorkspace;
   const records=[];
   for(const [direction,[label,expected]] of Object.entries(views)){
