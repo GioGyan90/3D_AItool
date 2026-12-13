@@ -48,8 +48,9 @@ try {
     assert.equal(buttonCount,1,'expected one RoomBoy exhibition button; diagnostic captured');
   }
   const buttonState=await exhibitButton.evaluate(el=>({disabled:el.disabled,html:el.outerHTML}));
-  await writeFile(folder+'/pre-exhibition-diagnostic.json',JSON.stringify({buttonState,dialogText:await workspace.innerText(),url:page.url()},null,2));
-  await workspace.screenshot({path:folder+'/editor-before-exhibition.png'});
+  const editorState=await page.locator('[role="dialog"]').allInnerTexts().catch(()=>[]);
+  await writeFile(folder+'/pre-exhibition-diagnostic.json',JSON.stringify({buttonState,editorState,url:page.url(),workbenchText:(await page.locator('[data-topology-workbench="true"]').innerText().catch(()=>'' )).slice(-12000)},null,2));
+  await page.screenshot({path:folder+'/editor-before-exhibition.png',fullPage:true});
   const popupPromise=page.waitForEvent('popup',{timeout:8000});
   await exhibitButton.click();
   let popup;
