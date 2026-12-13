@@ -24,7 +24,7 @@ try {
   const workspace=page.getByRole('dialog',{name:'场景顶点编辑'});
   await workspace.getByText('96 个顶点',{exact:false}).waitFor().catch(()=>{});
   const toolbar=workspace.getByRole('toolbar',{name:'三维视图工具栏'});
-  const canvas=workspace.getByLabel('3D 旋转预览').locator('canvas');
+  const canvas=workspace.locator('canvas[data-preview-canvas="true"]');
   const ortho=toolbar.getByRole('button',{name:'正交投影',exact:true});
   if(await ortho.getAttribute('aria-pressed')!=='true')await ortho.click();
   const views={front:['正面',[0,0,1]],back:['背面',[0,0,-1]],side:['侧面',[1,0,0]],left:['左侧',[-1,0,0]],top:['俯视',[0,1,.00025]],bottom:['仰视',[0,-1,.00025]],angle:['3/4',[3,1.2,4]],low:['低角度',[3,-2,4]],angleLeft:['左 3/4',[-3,1.2,4]],lowLeft:['左低角度',[-3,-2,4]]};
@@ -89,7 +89,9 @@ try {
   const records=[];
   for(const [direction,[label,expected]] of Object.entries(views)){
     await workspaceForCapture.getByRole('toolbar',{name:'三维视图工具栏'}).getByRole('button',{name:label,exact:true}).click();
-    await page.waitForFunction((expectedDirection)=>{const el=document.querySelector('[aria-label="3D 旋转预览"] canvas');const e=JSON.parse(el?.dataset.cameraEvidence||'{}');return e.direction===expectedDirection&&e.projection==='orthographic';},direction);
+    await workspaceForCapture.getByRole('button',{name:label,exact:true}).waitFor({state:'visible'});
+    await workspaceForCapture.getByRole('button',{name:label,exact:true}).waitFor({state:'attached'});
+    await page.waitForFunction((expectedDirection)=>{const el=document.querySelector('canvas[data-preview-canvas="true"]');const e=JSON.parse(el?.dataset.cameraEvidence||'{}');return e.direction===expectedDirection&&e.projection==='orthographic';},direction,{timeout:15000}).catch(async error=>{await page.screenshot({path:folder+'/failure-'+direction+'.png',fullPage:true});await writeFile(folder+'/failure-'+direction+'.dom.txt',await page.locator('body').innerText());throw error;});
     const e=JSON.parse(await canvas.getAttribute('data-camera-evidence'));
     const [x,y,z,w]=e.quaternion;
     const actual=[2*(x*z+w*y),2*(y*z-w*x),1-2*(x*x+y*y)];
