@@ -12,7 +12,8 @@ try {
   for(let i=0;i<60;i++){try{if((await fetch('http://127.0.0.1:3000')).ok){ready=true;break;}}catch{} await new Promise(r=>setTimeout(r,500));}
   assert.ok(ready);
   browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
-  const page=await browser.newPage({viewport:{width:1680,height:1000}});
+  const context=await browser.newContext({viewport:{width:1680,height:1000}});
+  const page=await context.newPage();
   await page.goto('http://127.0.0.1:3000');
   await page.getByRole('button',{name:'布线建模',exact:true}).click();
   const workspace=page.getByRole('dialog',{name:'场景顶点编辑'});
@@ -51,7 +52,8 @@ try {
   const editorState=await page.locator('[role="dialog"]').allInnerTexts().catch(()=>[]);
   await writeFile(folder+'/pre-exhibition-diagnostic.json',JSON.stringify({buttonState,editorState,url:page.url(),workbenchText:(await page.locator('[data-topology-workbench="true"]').innerText().catch(()=>'' )).slice(-12000)},null,2));
   await page.screenshot({path:folder+'/editor-before-exhibition.png',fullPage:true});
-  const popupPromise=page.waitForEvent('popup',{timeout:8000});
+  // window.open uses noopener,noreferrer; observe the context page event rather than opener-bound popup.
+  const popupPromise=context.waitForEvent('page',{timeout:12000});
   await exhibitButton.click();
   let popup;
   try { popup=await popupPromise; }
