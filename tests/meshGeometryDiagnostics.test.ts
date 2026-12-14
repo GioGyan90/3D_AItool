@@ -32,3 +32,20 @@ test('non-adjacent crossing triangles are reported; indexed-neighbor cube faces 
  const r=inspectControlGeometry(m);
  assert.ok(r.issues.some(x=>x.kind==='triangle-intersection'));
 });
+
+test('disconnected component diagnostics reference real face IDs and non-manifold edges cannot be closed',()=>{
+ const disconnected=createPrimitiveControlMesh('box');
+ const start=disconnected.vertices.length;
+ disconnected.vertices.push([3,0,0],[4,0,0],[3,1,0]);
+ disconnected.faces.push([start,start+1,start+2]);
+ const report=inspectControlGeometry(disconnected);
+ const issue=report.issues.find(x=>x.kind==='disconnected-components');
+ assert.ok(issue);assert.ok(issue!.ids.includes(6));
+ assert.equal(issue!.ids.includes(1),false);
+ const nonManifold=createPrimitiveControlMesh('box');
+ nonManifold.vertices.push([0,0,2]);
+ nonManifold.faces.push([0,1,8]);
+ const broken=inspectControlGeometry(nonManifold);
+ assert.ok(broken.issues.some(x=>x.kind==='non-manifold-edge'));
+ assert.equal(broken.closed,false);
+});
