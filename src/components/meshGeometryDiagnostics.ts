@@ -15,7 +15,8 @@ export function inspectControlGeometry(mesh:ControlMesh,tolerance=1e-7):Geometry
  const quant=new Map<string,number[]>();
  v.forEach((p,i)=>{const k=p.map(x=>Math.round(x/tolerance)).join(':');const old=quant.get(k);if(old)add('duplicate-vertex',[old[0],i],'error','不同索引顶点在容差内重合');else quant.set(k,[i]);});
  const faceNormals:(V|null)[]=f.map((face,fi)=>{
-  if(face.length<3){add('degenerate-face',[fi],'error','少于三个顶点');return null;}\n  if(new Set(face).size<face.length){add('degenerate-face',[fi],'error','面包含重复顶点索引或零长度边');return null;}
+  if(face.length<3){add('degenerate-face',[fi],'error','少于三个顶点');return null;}
+  if(new Set(face).size<face.length){add('degenerate-face',[fi],'error','面包含重复顶点索引或零长度边');return null;}
   let n:V=[0,0,0];for(let j=0;j<face.length;j++){const a=v[face[j]],b=v[face[(j+1)%face.length]];if(!a||!b){add('invalid-index',[fi],'error','面引用无效顶点');return null;}const c=cross(a,b);n=[n[0]+c[0],n[1]+c[1],n[2]+c[2]];}
   if(len(n)<=tolerance){add('degenerate-face',[fi],'error','面面积接近零');return null;}return n;
  });
@@ -23,7 +24,7 @@ export function inspectControlGeometry(mesh:ControlMesh,tolerance=1e-7):Geometry
  for(const [key,owners] of edgeOwners){if(owners.length===2){const [a,b]=owners;if(a.from!==b.to||a.to!==b.from)add('winding-conflict',[a.face,b.face,...key.split(':').map(Number)],'error','共享边绕序相同');adjacency[a.face].add(b.face);adjacency[b.face].add(a.face);}}
  const boundaryEdges=[...edgeOwners.values()].filter(x=>x.length===1).length;
  const visited=new Set<number>();for(let i=0;i<f.length;i++)if(!visited.has(i)){let stack=[i];visited.add(i);while(stack.length){for(const j of adjacency[stack.pop()!])if(!visited.has(j)){visited.add(j);stack.push(j);}}}
- let components=visited.size?0:0;visited.clear();for(let i=0;i<f.length;i++)if(!visited.has(i)){components++;const stack=[i];visited.add(i);while(stack.length){for(const j of adjacency[stack.pop()!])if(!visited.has(j)){visited.add(j);stack.push(j);}}}
+ let components=0;visited.clear();for(let i=0;i<f.length;i++)if(!visited.has(i)){components++;const stack=[i];visited.add(i);while(stack.length){for(const j of adjacency[stack.pop()!])if(!visited.has(j)){visited.add(j);stack.push(j);}}}
  if(components>1)add('disconnected-components',Array.from({length:components},(_,i)=>i),'warning',`检测到 ${components} 个面连通分量`);
  const lengths=[...edgeOwners.entries()].map(([k])=>{const [a,b]=k.split(':').map(Number);return len(sub(v[a],v[b]));}).filter(x=>x>tolerance).sort((a,b)=>a-b);
  const median=lengths.length?lengths[Math.floor(lengths.length/2)]:0;
