@@ -24,9 +24,10 @@ export function inspectControlGeometry(mesh:ControlMesh,tolerance=1e-7):Geometry
  f.forEach((face,fi)=>face.forEach((a,j)=>{const b=face[(j+1)%face.length],k=edgeKey(a,b),owners=edgeOwners.get(k)??[];owners.push({face:fi,from:a,to:b});edgeOwners.set(k,owners);if(owners.length>2)add('non-manifold-edge',[a,b,...owners.map(x=>x.face)],'error','边被超过两个面共享');}));
  for(const [key,owners] of edgeOwners){if(owners.length===2){const [a,b]=owners;if(a.from!==b.to||a.to!==b.from)add('winding-conflict',[a.face,b.face,...key.split(':').map(Number)],'error','共享边绕序相同');adjacency[a.face].add(b.face);adjacency[b.face].add(a.face);}}
  const boundaryEdges=[...edgeOwners.values()].filter(x=>x.length===1).length;
- const visited=new Set<number>();for(let i=0;i<f.length;i++)if(!visited.has(i)){let stack=[i];visited.add(i);while(stack.length){for(const j of adjacency[stack.pop()!])if(!visited.has(j)){visited.add(j);stack.push(j);}}}
- let components=0;visited.clear();for(let i=0;i<f.length;i++)if(!visited.has(i)){components++;const stack=[i];visited.add(i);while(stack.length){for(const j of adjacency[stack.pop()!])if(!visited.has(j)){visited.add(j);stack.push(j);}}}
- if(components>1)add('disconnected-components',Array.from({length:components},(_,i)=>i),'warning',`检测到 ${components} 个面连通分量`);
+ const visited=new Set<number>(),componentFaces:number[][]=[];
+ for(let i=0;i<f.length;i++)if(!visited.has(i)){const stack=[i],members:number[]=[];visited.add(i);while(stack.length){const current=stack.pop()!;members.push(current);for(const j of adjacency[current])if(!visited.has(j)){visited.add(j);stack.push(j);}}componentFaces.push(members.sort((a,b)=>a-b));}
+ const components=componentFaces.length;
+ if(components>1)add('disconnected-components',componentFaces.flat(),'warning',`检测到 ${components} 个面连通分量；编号为实际面索引`);
  const lengths=[...edgeOwners.entries()].map(([k])=>{const [a,b]=k.split(':').map(Number);return len(sub(v[a],v[b]));}).filter(x=>x>tolerance).sort((a,b)=>a-b);
  const median=lengths.length?lengths[Math.floor(lengths.length/2)]:0;
  if(median)edgeOwners.forEach((owners,k)=>{const [a,b]=k.split(':').map(Number),d=len(sub(v[a],v[b]));if(d>median*8)add('stretched-edge',[a,b,...owners.map(x=>x.face)],'warning',`边长 ${d.toPrecision(4)}，中位边长 ${median.toPrecision(4)}`);});
@@ -38,5 +39,6 @@ export function inspectControlGeometry(mesh:ControlMesh,tolerance=1e-7):Geometry
  const segmentHit=(p:V,q:V,a:V,b:V,c:V)=>{const dir=sub(q,p),e1=sub(b,a),e2=sub(c,a),h=cross(dir,e2),det=dot(e1,h);if(Math.abs(det)<tolerance)return false;const inv=1/det,s=sub(p,a),u=inv*dot(s,h);if(u< -tolerance||u>1+tolerance)return false;const r=cross(s,e1),w=inv*dot(dir,r);if(w< -tolerance||u+w>1+tolerance)return false;const t=inv*dot(e2,r);return t>tolerance&&t<1-tolerance;};
  const aabb=(t:{ids:[number,number,number]})=>{const ps=t.ids.map(i=>v[i]);return [0,1,2].map(k=>[Math.min(...ps.map(p=>p[k])),Math.max(...ps.map(p=>p[k]))]);};
  for(let i=0;i<triangles.length;i++)for(let j=i+1;j<triangles.length;j++){const A=triangles[i],B=triangles[j];if(A.ids.some(x=>B.ids.includes(x)))continue;const ba=aabb(A),bb=aabb(B);if(ba.some((r,k)=>r[1]<bb[k][0]-tolerance||bb[k][1]<r[0]-tolerance))continue;const [a,b,c]=A.ids.map(x=>v[x]),[d,e,g]=B.ids.map(x=>v[x]);if(segmentHit(a,b,d,e,g)||segmentHit(b,c,d,e,g)||segmentHit(c,a,d,e,g)||segmentHit(d,e,a,b,c)||segmentHit(e,g,a,b,c)||segmentHit(g,d,a,b,c))add('triangle-intersection',[A.face,B.face,...A.ids,...B.ids],'error','非邻接三角形发生非共面穿越');}
- return {issues,vertices:v.length,edges:edgeOwners.size,faces:f.length,components,boundaryEdges,closed:boundaryEdges===0&&edgeOwners.size>0,bounds,limitations:['仅检查索引共享；几何上重合但索引不同的接触可能被重复点检查发现。','多边形使用扇形三角化；凹多边形可能产生错误三角片。','共面重叠、切触和极小角度相交不保证检出。','组件穿模仅通过非邻接三角形非共面穿越近似检测；不是完整布尔/自交证明。']};
+ const nonManifoldEdges=[...edgeOwners.values()].filter(owners=>owners.length>2).length;
+ return {issues,vertices:v.length,edges:edgeOwners.size,faces:f.length,components,boundaryEdges,closed:edgeOwners.size>0&&boundaryEdges===0&&nonManifoldEdges===0&&[...edgeOwners.values()].every(owners=>owners.length===2),bounds,limitations:['仅检查索引共享；几何上重合但索引不同的接触可能被重复点检查发现。','多边形使用扇形三角化；凹多边形可能产生错误三角片。','共面重叠、切触和极小角度相交不保证检出。','组件穿模仅通过非邻接三角形非共面穿越近似检测；不是完整布尔/自交证明。']};
 }
