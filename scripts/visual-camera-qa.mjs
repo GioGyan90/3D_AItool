@@ -29,6 +29,25 @@ try {
   if(await ortho.getAttribute('aria-pressed')!=='true')await ortho.click();
   const views={front:['正面',[0,0,1]],back:['背面',[0,0,-1]],side:['侧面',[1,0,0]],left:['左侧',[-1,0,0]],top:['俯视',[0,1,.00025]],bottom:['仰视',[0,-1,.00025]],angle:['3/4',[3,1.2,4]],low:['低角度',[3,-2,4]],angleLeft:['左 3/4',[-3,1.2,4]],lowLeft:['左低角度',[-3,-2,4]]};
   const hash=b=>createHash('sha256').update(b).digest('hex');
+  // Exercise the real geometry-diagnostic navigation before editing: clicking a
+  // diagnostic must select its referenced face/vertex in the editor, not merely
+  // update a text panel. The imported H07 QA fixture is intentionally preserved.
+  const issueList=workspace.getByLabel('几何异常列表');
+  await issueList.waitFor();
+  const issueRows=issueList.getByRole('button');
+  assert.ok(await issueRows.count()>0,'H07 QA fixture must expose at least one geometry diagnostic');
+  const firstIssueText=await issueRows.first().innerText();
+  const faceMatch=firstIssueText.match(/编号：([\\s\\S]*?)(?:\\n|$)/);
+  const ids=(faceMatch?.[1]??'').match(/#(\\d+)/g)?.map(x=>Number(x.slice(1)))??[];
+  const expectedFace=ids.find(id=>id<94);
+  await issueRows.first().click();
+  if(expectedFace!==undefined){
+    await assert.equal(await workspace.getByLabel('控制面编号').inputValue(),String(expectedFace));
+  } else {
+    const expectedVertex=ids.find(id=>id<96);
+    assert.ok(expectedVertex!==undefined,'diagnostic row must reference a face or vertex');
+    await assert.equal(await workspace.getByLabel('控制顶点编号').inputValue(),String(expectedVertex));
+  }
   await workspace.getByRole('button',{name:'塑形',exact:true}).click();
   await workspace.getByRole('button',{name:'展开精确选择',exact:true}).click();
   const faceId=workspace.getByLabel('控制面编号');
