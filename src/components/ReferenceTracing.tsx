@@ -93,7 +93,8 @@ export function ReferenceTracing({onClose,active,sceneEdit}:ReferenceTracingProp
    <p className="topo-helptext">本轮参考图为临时工作区内容，关闭编辑器后不保留。</p>
  </details>;
  // An editor for a scene layer is mounted per session and edits its own copy.
- const [geometry, setGeometry] = useState<Geometry | null>(() => sceneEdit ? readGeometry(sceneEdit.mesh) : null);\n const geometryReport=useMemo(()=>geometry?inspectControlGeometry(geometry):null,[geometry]);
+ const [geometry, setGeometry] = useState<Geometry | null>(() => sceneEdit ? readGeometry(sceneEdit.mesh) : null);
+ const geometryReport=useMemo(()=>geometry?inspectControlGeometry(geometry):null,[geometry]);
  const [calibrationSession,setCalibrationSession]=useState(createCalibrationSession);
  const [locked,setLocked]=useState<number[]>([]);
  const [slideTarget,setSlideTarget]=useState('');
