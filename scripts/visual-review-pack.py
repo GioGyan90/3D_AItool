@@ -99,7 +99,8 @@ def legacy_camera_evidence(root,args,mesh_hash):
         by_direction[direction]=rec; hashes[direction]=rec["image_sha256"]
     if set(by_direction)!=CAMERAS: raise SystemExit("camera set must contain all ten named views")
     return hashes,digest(args.camera_evidence)
-\ndef main():
+
+def main():
     p=argparse.ArgumentParser()
     p.add_argument("folder",type=pathlib.Path); p.add_argument("--stage",required=True)
     p.add_argument("--review",type=pathlib.Path); p.add_argument("--run-id"); p.add_argument("--artifact-id")
