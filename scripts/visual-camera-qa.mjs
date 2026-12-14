@@ -32,6 +32,8 @@ try {
   // Exercise the real geometry-diagnostic navigation before editing: clicking a
   // diagnostic must select its referenced face/vertex in the editor, not merely
   // update a text panel. The imported H07 QA fixture is intentionally preserved.
+  // Geometry diagnostics live under the dedicated Inspect tool tab; opening the editor alone defaults to Topology.
+  await workspace.getByRole('group',{name:'建模工具分类'}).getByRole('button',{name:'检查',exact:true}).click();
   const issueList=workspace.getByLabel('几何异常列表');
   await issueList.waitFor();
   const issueRows=issueList.getByRole('button');
