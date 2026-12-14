@@ -3,7 +3,7 @@ on:
   push:
     branches: [feat/visual-review-evidence]
     paths:
-      - 'src/components/TracePreview.tsx'
+      - 'src/components/TracePreview.tsx'\n      - 'src/components/ReferenceTracing.tsx'
       - 'src/components/meshGeometryDiagnostics.ts'
       - 'tests/meshGeometryDiagnostics.test.ts'
       - 'package.json'
