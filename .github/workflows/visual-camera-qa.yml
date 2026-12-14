@@ -9,6 +9,7 @@ on:
       - 'tests/meshGeometryDiagnostics.test.ts'
       - 'package.json'
       - 'scripts/visual-camera-qa.mjs'
+      - 'scripts/fixtures/h07-visual-qa-duplicate.shape3d.json'
       - 'scripts/visual-review-pack.py'
       - 'scripts/test_visual_review_pack.py'
       - 'scripts/test_native_camera_pack.py'
