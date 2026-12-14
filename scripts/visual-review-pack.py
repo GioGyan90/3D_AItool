@@ -81,7 +81,25 @@ def legacy_pack(root, stage):
     if bent.is_file(): shots.append(("bent",bent,usable(bent)))
     return digest(mesh),{},shots,None
 
-def main():
+
+def legacy_camera_evidence(root,args,mesh_hash):
+    records=json.loads(args.camera_evidence.read_text(encoding="utf-8"))
+    if not isinstance(records,list) or not records: raise SystemExit("invalid camera evidence records")
+    by_direction={}; hashes={}
+    for rec in records:
+        direction=rec.get("direction")
+        if not isinstance(direction,str) or direction in by_direction: raise SystemExit("missing or duplicate camera direction")
+        path=(root/str(rec.get("image",""))).resolve()
+        if root not in path.parents or not path.is_file(): raise SystemExit("camera image missing: "+direction)
+        if digest(path)!=rec.get("image_sha256"): raise SystemExit("camera image hash mismatch: "+direction)
+        im=Image.open(path)
+        if list(im.size)!=rec.get("raster_size") or list(im.size)!=rec.get("expected_raster_size"): raise SystemExit("camera raster dimensions mismatch: "+direction)
+        if rec.get("renderer_backing_size")!=[rec.get("width"),rec.get("height")]: raise SystemExit("renderer backing dimensions mismatch: "+direction)
+        if rec.get("mesh_sha256")!=mesh_hash: raise SystemExit("camera mesh hash mismatch: "+direction)
+        by_direction[direction]=rec; hashes[direction]=rec["image_sha256"]
+    if set(by_direction)!=CAMERAS: raise SystemExit("camera set must contain all ten named views")
+    return hashes,digest(args.camera_evidence)
+\ndef main():
     p=argparse.ArgumentParser()
     p.add_argument("folder",type=pathlib.Path); p.add_argument("--stage",required=True)
     p.add_argument("--review",type=pathlib.Path); p.add_argument("--run-id"); p.add_argument("--artifact-id")
@@ -90,11 +108,12 @@ def main():
     args=p.parse_args(); root=args.folder.resolve(); stage=args.stage
     if not re.fullmatch(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*",stage): raise SystemExit("invalid stage")
     manifest_path=root/(stage+"-review-manifest.json"); manifest_path.unlink(missing_ok=True)
-    if args.camera_evidence:
+    if args.camera_evidence and args.mesh_export:
         mesh_hash,camera_hashes,shots,camera_hash=native_pack(root,stage,args,manifest_path)
     else:
-        if args.require_review: raise SystemExit("camera evidence is mandatory for a required visual review")
+        if args.require_review and not args.camera_evidence: raise SystemExit("camera evidence is mandatory for a required visual review")
         mesh_hash,camera_hashes,shots,camera_hash=legacy_pack(root,stage)
+        if args.camera_evidence: camera_hashes,camera_hash=legacy_camera_evidence(root,args,mesh_hash)
     sheet_path=root/(stage+"-visual-review.jpg")
     w,h=720,480; sheet=Image.new("RGB",(w*2,h*((len(shots)+1)//2)),(24,29,36)); draw=ImageDraw.Draw(sheet)
     image_records=[]
