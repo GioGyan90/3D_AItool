@@ -28,6 +28,14 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright
       - run: npx playwright install --with-deps chromium
       - run: node scripts/visual-camera-qa.mjs
+      - name: Package native camera evidence (approval remains pending)
+        run: |
+          python scripts/visual-review-pack.py visual-camera-evidence \
+            --stage H07-QA \
+            --camera-evidence visual-camera-evidence/camera-records.json \
+            --mesh-export asymmetric-editor-export.shape3d.json \
+            --commit "$GITHUB_SHA" \
+            --run-id "$GITHUB_RUN_ID"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
