@@ -15,7 +15,7 @@ import {slideContinuousEdgeLoop} from './loopSlide';
 import {KnifePanel} from './KnifePanel';
 import {knifeCut,knifeCutMirroredX,mirroredKnifeSteps,type KnifePoint,type KnifeStep} from './knifeTopology';
 import {knifeChord,knifeLines,knifePointPosition,type KnifeHit} from './canvasKnife';
-import {triangulateFaces,triangulateFacesWithReport} from './traceGeometry';
+import {triangulateFaces,triangulateFacesWithReport} from './traceGeometry';\nimport {inspectControlGeometry} from './meshGeometryDiagnostics';
 import {createRubikControlMesh,RUBIK_FACE_COLORS} from './rubikPreset';
 import {buildEditableGeometry} from '../studioProject';
 import {findCoplanarFaceIds,findMatchingColorFaceIds,moveWithSymmetry,paintFaces} from './topologySelection';
@@ -92,7 +92,7 @@ export function ReferenceTracing({onClose,active,sceneEdit}:ReferenceTracingProp
    <p className="topo-helptext">本轮参考图为临时工作区内容，关闭编辑器后不保留。</p>
  </details>;
  // An editor for a scene layer is mounted per session and edits its own copy.
- const [geometry, setGeometry] = useState<Geometry | null>(() => sceneEdit ? readGeometry(sceneEdit.mesh) : null);
+ const [geometry, setGeometry] = useState<Geometry | null>(() => sceneEdit ? readGeometry(sceneEdit.mesh) : null);\n const geometryReport=useMemo(()=>geometry?inspectControlGeometry(geometry):null,[geometry]);
  const [calibrationSession,setCalibrationSession]=useState(createCalibrationSession);
  const [locked,setLocked]=useState<number[]>([]);
  const [slideTarget,setSlideTarget]=useState('');
@@ -765,6 +765,18 @@ export function ReferenceTracing({onClose,active,sceneEdit}:ReferenceTracingProp
       <p className="mt-1">{meshQuality?.error||`开放边：${meshQuality?.boundaryEdges??'—'} · 已着色面：${geometry.faceColors?.length??0} · 修改顶点：${edited.length}`}</p>
     </div>
     <p className="topo-helptext">检查共享边、面绕序与非流形结构。可旋转三维画面或打开 X-Ray 检查背面。</p>
+    <details open className="rounded border border-amber-700/50 bg-amber-950/10 p-2 space-y-2">
+      <summary className="font-semibold text-amber-200">几何诊断 · {geometryReport?.issues.length??0} 项</summary>
+      <div className="grid grid-cols-3 gap-2"><div>连通组件 <strong>{geometryReport?.components??'—'}</strong></div><div>边界边 <strong>{geometryReport?.boundaryEdges??'—'}</strong></div><div>闭合 <strong>{geometryReport?geometryReport.closed?'是':'否':'—'}</strong></div></div>
+      <p className="topo-helptext">检测重复坐标、重复索引/退化面、非流形边、共享边绕序冲突、面连通分量、极端边长及保守非共面三角形相交。相交检测采用多边形扇形三角化并跳过共享索引顶点；共面接触、凹多边形与复杂组件穿模不能据此证明无问题。</p>
+      {geometryReport?.issues.length? <div className="max-h-56 space-y-1 overflow-auto" aria-label="几何异常列表">
+        {geometryReport.issues.map((issue,i)=><button key={i} className="w-full rounded border border-neutral-700 p-2 text-left hover:bg-neutral-800" onClick={()=>{const faceId=issue.ids.find(id=>id<geometry.faces.length);if(faceId!==undefined)chooseFace(faceId);else {const vertexId=issue.ids.find(id=>id<geometry.vertices.length);if(vertexId!==undefined){clearFaces();setSelected(vertexId);setShowCage(true)}}}}>
+          <span className={issue.severity==='error'?'text-red-300':'text-amber-200'}>{issue.severity==='error'?'错误':'警告'} · {issue.kind}</span>
+          <span className="block text-neutral-300">编号：{issue.ids.map(id=>'#'+id).join(', ')}</span>
+          <span className="block text-neutral-400">{issue.detail}</span>
+        </button>)}
+      </div>:<p className="text-emerald-300">当前索引控制网格未发现已实现规则覆盖的异常；不代表完整无自交或组件穿模证明。</p>}
+    </details>
     <details open className="rounded border border-neutral-700 p-2 space-y-2"><summary>渲染网格镜像检查</summary><label className="flex gap-2"><input type="checkbox" checked={mirrorTriangles} onChange={e=>setMirrorTriangles(e.target.checked)}/>镜像三角化预览</label><label className="flex gap-2"><input type="checkbox" checked={symmetricLight} onChange={e=>setSymmetricLight(e.target.checked)}/>对称光照检查</label><p>镜像顶点 {renderMirrorReport?.matchedVertices??'—'} / {geometry.vertices.length} · 配对控制面 {renderMirrorReport?.pairedFaces??'—'} / {geometry.faces.length}</p><p>{renderMirrorReport?.unmatchedTriangles!=null?'镜像缺失三角面 '+renderMirrorReport.unmatchedTriangles:'非完整对称网格或无法三角化'}</p>{!!renderMirrorReport?.unresolvedFaces.length&&<p>需人工检查控制面：{renderMirrorReport.unresolvedFaces.slice(0,20).join(', ')}</p>}<p className="topo-helptext">仅完整 X 轴对称网格自动配对；跨中心的面不强制新增顶点。导出默认启用镜像约束。</p></details>
     <SurfaceQualityPanel mesh={geometry} onFace={chooseFace} onVertex={id=>{clearFaces();setSelected(id);setShowCage(true)}} optimized={optimizedTriangles} onOptimize={setOptimizedTriangles} onColors={setQualityColors}/>
     <details className="rounded-lg border border-neutral-700 p-2 text-xs text-slate-400">
