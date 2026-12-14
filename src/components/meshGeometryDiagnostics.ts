@@ -20,6 +20,7 @@ export function inspectControlGeometry(mesh:ControlMesh,tolerance=1e-7):Geometry
   let n:V=[0,0,0];for(let j=0;j<face.length;j++){const a=v[face[j]],b=v[face[(j+1)%face.length]];if(!a||!b){add('invalid-index',[fi],'error','面引用无效顶点');return null;}const c=cross(a,b);n=[n[0]+c[0],n[1]+c[1],n[2]+c[2]];}
   if(len(n)<=tolerance){add('degenerate-face',[fi],'error','面面积接近零');return null;}return n;
  });
+ void faceNormals; // Keep computed normals available for future orientation diagnostics without an unused-local lint error.
  f.forEach((face,fi)=>face.forEach((a,j)=>{const b=face[(j+1)%face.length],k=edgeKey(a,b),owners=edgeOwners.get(k)??[];owners.push({face:fi,from:a,to:b});edgeOwners.set(k,owners);if(owners.length>2)add('non-manifold-edge',[a,b,...owners.map(x=>x.face)],'error','边被超过两个面共享');}));
  for(const [key,owners] of edgeOwners){if(owners.length===2){const [a,b]=owners;if(a.from!==b.to||a.to!==b.from)add('winding-conflict',[a.face,b.face,...key.split(':').map(Number)],'error','共享边绕序相同');adjacency[a.face].add(b.face);adjacency[b.face].add(a.face);}}
  const boundaryEdges=[...edgeOwners.values()].filter(x=>x.length===1).length;
