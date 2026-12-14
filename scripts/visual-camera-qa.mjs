@@ -46,7 +46,7 @@ try {
   } else {
     const expectedVertex=ids.find(id=>id<96);
     assert.ok(expectedVertex!==undefined,'diagnostic row must reference a face or vertex');
-    await assert.equal(await workspace.getByLabel('控制顶点编号').inputValue(),String(expectedVertex));
+    await assert.equal(await workspace.getByLabel('选择顶点编号').inputValue(),String(expectedVertex));
   }
   await workspace.getByRole('button',{name:'塑形',exact:true}).click();
   await workspace.getByRole('button',{name:'展开精确选择',exact:true}).click();
