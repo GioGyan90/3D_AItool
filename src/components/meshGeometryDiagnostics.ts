@@ -27,7 +27,7 @@ export function inspectControlGeometry(mesh:ControlMesh,tolerance=1e-7):Geometry
  const visited=new Set<number>(),componentFaces:number[][]=[];
  for(let i=0;i<f.length;i++)if(!visited.has(i)){const stack=[i],members:number[]=[];visited.add(i);while(stack.length){const current=stack.pop()!;members.push(current);for(const j of adjacency[current])if(!visited.has(j)){visited.add(j);stack.push(j);}}componentFaces.push(members.sort((a,b)=>a-b));}
  const components=componentFaces.length;
- if(components>1)add('disconnected-components',componentFaces.flat(),'warning',`检测到 ${components} 个面连通分量；编号为实际面索引`);
+ if(components>1){const ordered=[...componentFaces].sort((a,b)=>b.length-a.length);const detached=ordered.slice(1).flat().sort((a,b)=>a-b);add('disconnected-components',detached,'warning',`检测到 ${components} 个面连通分量；编号仅列出非主连通分量的实际面索引`);}
  const lengths=[...edgeOwners.entries()].map(([k])=>{const [a,b]=k.split(':').map(Number);return len(sub(v[a],v[b]));}).filter(x=>x>tolerance).sort((a,b)=>a-b);
  const median=lengths.length?lengths[Math.floor(lengths.length/2)]:0;
  if(median)edgeOwners.forEach((owners,k)=>{const [a,b]=k.split(':').map(Number),d=len(sub(v[a],v[b]));if(d>median*8)add('stretched-edge',[a,b,...owners.map(x=>x.face)],'warning',`边长 ${d.toPrecision(4)}，中位边长 ${median.toPrecision(4)}`);});
