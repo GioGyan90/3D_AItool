@@ -15,7 +15,7 @@ export function inspectControlGeometry(mesh:ControlMesh,tolerance=1e-7):Geometry
  const quant=new Map<string,number[]>();
  v.forEach((p,i)=>{const k=p.map(x=>Math.round(x/tolerance)).join(':');const old=quant.get(k);if(old)add('duplicate-vertex',[old[0],i],'error','不同索引顶点在容差内重合');else quant.set(k,[i]);});
  const faceNormals:(V|null)[]=f.map((face,fi)=>{
-  if(face.length<3){add('degenerate-face',[fi],'error','少于三个顶点');return null;}
+  if(face.length<3){add('degenerate-face',[fi],'error','少于三个顶点');return null;}\n  if(new Set(face).size<face.length){add('degenerate-face',[fi],'error','面包含重复顶点索引或零长度边');return null;}
   let n:V=[0,0,0];for(let j=0;j<face.length;j++){const a=v[face[j]],b=v[face[(j+1)%face.length]];if(!a||!b){add('invalid-index',[fi],'error','面引用无效顶点');return null;}const c=cross(a,b);n=[n[0]+c[0],n[1]+c[1],n[2]+c[2]];}
   if(len(n)<=tolerance){add('degenerate-face',[fi],'error','面面积接近零');return null;}return n;
  });
