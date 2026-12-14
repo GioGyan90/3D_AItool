@@ -37,8 +37,8 @@ try {
   const issueRows=issueList.getByRole('button');
   assert.ok(await issueRows.count()>0,'H07 QA fixture must expose at least one geometry diagnostic');
   const firstIssueText=await issueRows.first().innerText();
-  const faceMatch=firstIssueText.match(/编号：([\\s\\S]*?)(?:\\n|$)/);
-  const ids=(faceMatch?.[1]??'').match(/#(\\d+)/g)?.map(x=>Number(x.slice(1)))??[];
+  const faceMatch=firstIssueText.match(/编号：([\s\S]*?)(?:\n|$)/);
+  const ids=(faceMatch?.[1]??'').match(/#(\d+)/g)?.map(x=>Number(x.slice(1)))??[];
   const expectedFace=ids.find(id=>id<94);
   await issueRows.first().click();
   if(expectedFace!==undefined){
