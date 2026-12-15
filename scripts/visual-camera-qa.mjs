@@ -67,7 +67,8 @@ try {
   assert.ok(ids.some(id=>selectedText.includes('#'+id)),
     'diagnostic click must expose one of the exact IDs reported by the issue row; got: '+selectedText);
   await workspace.getByRole('button',{name:'展开精确选择',exact:true}).click();
-  const faceId=workspace.getByLabel('控制面编号');
+  const faceId=page.getByLabel('控制面编号');
+  await faceId.waitFor({state:'visible',timeout:10000});
   await faceId.fill('0');
   await workspace.getByRole('button',{name:'面内插 · Inset',exact:true}).click();
   await workspace.getByRole('status').filter({hasText:'面内插完成'}).waitFor();
