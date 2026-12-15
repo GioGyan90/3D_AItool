@@ -60,6 +60,7 @@ try {
   // A diagnostic can refer to vertices, faces, or both. Never infer the
   // selected element type from a numeric ID alone: vertex #16 is also a valid
   // face index. Read the actual editor controls after the issue-row click.
+  await workspace.getByRole('button',{name:'展开精确选择',exact:true}).click();
   const faceControl=workspace.getByLabel('控制面编号');
   const vertexControl=workspace.getByLabel('选择顶点编号');
   const faceCount=await faceControl.count();
