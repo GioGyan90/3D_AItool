@@ -57,13 +57,24 @@ try {
   const ids=(faceMatch?.[1]??'').match(/#(\d+)/g)?.map(x=>Number(x.slice(1)))??[];
   const expectedFace=ids.find(id=>id<94);
   await issueRows.first().click();
-  if(expectedFace!==undefined){
-    await assert.equal(await workspace.getByLabel('控制面编号').inputValue(),String(expectedFace));
-  } else {
-    const expectedVertex=ids.find(id=>id<96);
-    assert.ok(expectedVertex!==undefined,'diagnostic row must reference a face or vertex');
-    await assert.equal(await workspace.getByLabel('选择顶点编号').inputValue(),String(expectedVertex));
+  // A diagnostic can refer to vertices, faces, or both. Never infer the
+  // selected element type from a numeric ID alone: vertex #16 is also a valid
+  // face index. Read the actual editor controls after the issue-row click.
+  const faceControl=workspace.getByLabel('控制面编号');
+  const vertexControl=workspace.getByLabel('选择顶点编号');
+  const faceCount=await faceControl.count();
+  const vertexCount=await vertexControl.count();
+  let selectedDiagnosticElement=false;
+  if(faceCount){
+    const value=await faceControl.inputValue();
+    if(value!=='' && ids.includes(Number(value))) selectedDiagnosticElement=true;
   }
+  if(vertexCount){
+    const value=await vertexControl.inputValue();
+    if(value!=='' && ids.includes(Number(value))) selectedDiagnosticElement=true;
+  }
+  assert.ok(selectedDiagnosticElement,
+    'diagnostic click must select one of the exact face/vertex IDs reported by the issue row');
   await workspace.getByRole('button',{name:'塑形',exact:true}).click();
   await workspace.getByRole('button',{name:'展开精确选择',exact:true}).click();
   const faceId=workspace.getByLabel('控制面编号');
