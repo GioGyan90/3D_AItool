@@ -18,8 +18,22 @@ try {
   // Import the committed H07 duplicate through the real project-file input.
   // The fixture carries selectedIds=[h07-qa-copy], so the edit action targets
   // the imported unlocked control mesh rather than creating a fresh cube.
+  const importDiagnostics={dialogs:[],pageErrors:[],consoleErrors:[]};
+  page.on('dialog',async dialog=>{importDiagnostics.dialogs.push({type:dialog.type(),message:dialog.message()});await dialog.accept();});
+  page.on('pageerror',error=>importDiagnostics.pageErrors.push(String(error)));
+  page.on('console',message=>{if(message.type()==='error')importDiagnostics.consoleErrors.push(message.text());});
   await page.getByLabel('打开项目文件').setInputFiles('scripts/fixtures/h07-visual-qa-duplicate.shape3d.json');
-  await page.getByRole('button',{name:'编辑顶点',exact:true}).waitFor();
+  try {
+    await page.getByRole('button',{name:'编辑顶点',exact:true}).waitFor({timeout:8000});
+  } catch(error) {
+    importDiagnostics.headerButtons=await page.locator('header button').allInnerTexts();
+    importDiagnostics.alerts=await page.getByRole('alert').allInnerTexts();
+    importDiagnostics.visibleText=(await page.locator('body').innerText()).slice(0,12000);
+    importDiagnostics.selectedFixture=JSON.parse((await readFile('scripts/fixtures/h07-visual-qa-duplicate.shape3d.json')).toString('utf8')).selectedIds;
+    await writeFile(folder+'/project-import-diagnostics.json',JSON.stringify(importDiagnostics,null,2));
+    await page.screenshot({path:folder+'/project-import-failure.png',fullPage:true});
+    throw new Error('Project import did not expose the selected editable control mesh; diagnostics saved: '+String(error));
+  }
   await page.getByRole('button',{name:'编辑顶点',exact:true}).click();
   const workspace=page.getByRole('dialog',{name:'场景顶点编辑'});
   await workspace.getByText('96 个顶点',{exact:false}).waitFor().catch(()=>{});
