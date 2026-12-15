@@ -57,26 +57,15 @@ try {
   const ids=(faceMatch?.[1]??'').match(/#(\d+)/g)?.map(x=>Number(x.slice(1)))??[];
   const expectedFace=ids.find(id=>id<94);
   await issueRows.first().click();
-  // A diagnostic can refer to vertices, faces, or both. Never infer the
-  // selected element type from a numeric ID alone: vertex #16 is also a valid
-  // face index. Read the actual editor controls after the issue-row click.
-  await workspace.getByRole('button',{name:'展开精确选择',exact:true}).click();
-  const faceControl=workspace.getByLabel('控制面编号');
-  const vertexControl=workspace.getByLabel('选择顶点编号');
-  const faceCount=await faceControl.count();
-  const vertexCount=await vertexControl.count();
-  let selectedDiagnosticElement=false;
-  if(faceCount){
-    const value=await faceControl.inputValue();
-    if(value!=='' && ids.includes(Number(value))) selectedDiagnosticElement=true;
-  }
-  if(vertexCount){
-    const value=await vertexControl.inputValue();
-    if(value!=='' && ids.includes(Number(value))) selectedDiagnosticElement=true;
-  }
-  assert.ok(selectedDiagnosticElement,
-    'diagnostic click must select one of the exact face/vertex IDs reported by the issue row');
+  // Diagnostic navigation updates the selected element but intentionally does
+  // not switch away from Inspect. Open the real Sculpt panel before reading
+  // its selection summary/precision controls.
   await workspace.getByRole('button',{name:'塑形',exact:true}).click();
+  const selectedReadout=workspace.locator('.topo-eyebrow');
+  await selectedReadout.waitFor();
+  const selectedText=await selectedReadout.innerText();
+  assert.ok(ids.some(id=>selectedText.includes('#'+id)),
+    'diagnostic click must expose one of the exact IDs reported by the issue row; got: '+selectedText);
   await workspace.getByRole('button',{name:'展开精确选择',exact:true}).click();
   const faceId=workspace.getByLabel('控制面编号');
   await faceId.fill('0');
